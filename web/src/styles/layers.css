@@ -1,0 +1,24 @@
+@layer base, layout, components, theme;
+
+@import './tokens.css' layer(base);
+@import './app.css' layer(base);
+@import './op1/workstation.css' layer(layout);
+@import './workbench.css' layer(layout);
+@import './workstation-print.css' layer(components);
+
+@layer base {
+  :root,
+  [data-theme="light"] {
+    --surface-shell: #ebe9e2;
+    --surface-panel: #eceae4;
+    --surface-well: #dfddd5;
+    --surface-line: rgb(27 26 24 / 12%);
+  }
+
+  [data-theme="dark"] {
+    --surface-shell: #0b0b0b;
+    --surface-panel: #0b0b0b;
+    --surface-well: #080808;
+    --surface-line: #222222;
+  }
+}

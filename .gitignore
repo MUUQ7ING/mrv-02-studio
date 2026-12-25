@@ -1,0 +1,84 @@
+# Workspace state & local DB
+playlist.json
+.mrv-studio.db
+.mrv-studio.db-wal
+.mrv-studio.db-shm
+agent_config.json
+
+# Media files & downloads (match both directories and symlinks)
+raw
+audio
+covers
+lyrics
+processed
+temp
+output
+downloads
+*.mp4
+*.mov
+*.m4a
+*.mp3
+*.flac
+*.wav
+*.jpg
+*.jpeg
+*.png
+!templates/progress_bar.png
+!desktop/build-icons/*.png
+!tests/fixtures/**
+!web/public/demo/**
+*.lrc
+
+# Temporary script logs & scratch AE files
+scripts/*_report.txt
+scripts/.ae_headless
+scripts/test*.aep
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.env
+.venv
+.venv-beats
+env/
+venv/
+ENV/
+
+# Cookies & credentials
+cookies.txt
+bilibili_cookies.txt
+youtube_cookies.txt
+.youtube-cookies-*
+netease_cookies.json
+music_source_config.json
+
+# System & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.log
+
+# Remotion & Web build dependencies
+.mrv-cache/
+.remotion/
+.workbuddy-ai/
+.pytest_cache/
+.ruff_cache/
+remotion/node_modules/
+remotion/public/
+!remotion/public/sfx/
+!remotion/public/sfx/*.m4a
+remotion/.remotion/
+remotion/out/
+web/node_modules/
+web/dist/
+desktop/node_modules/
+desktop/prebuilt-remotion-bundle/
+desktop/runtime/
+desktop/staged-backend/
+desktop/release/
+/playlist_projects/
+/overlays/

@@ -1,0 +1,75 @@
+{
+  "name": "mrv-02-desktop",
+  "productName": "MRV-02 Studio",
+  "version": "0.2.0",
+  "description": "MRV-02 Music Recommendation Video Workstation (Standalone Offline-Ready Desktop Edition)",
+  "private": true,
+  "main": "src/main.cjs",
+  "scripts": {
+    "postinstall": "node scripts/fix-electron-mac.mjs",
+    "prepare:bundle": "node scripts/prepare-bundle.mjs",
+    "prepare:runtime": "node scripts/prepare-runtime.mjs",
+    "dev": "electron .",
+    "pack": "npm run prepare:bundle && npm run prepare:runtime && electron-builder --dir",
+    "build:mac": "npm run prepare:bundle && npm run prepare:runtime && electron-builder --mac dmg",
+    "build:win": "npm run prepare:bundle && npm run prepare:runtime && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.7.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "studio.mrv02.workstation",
+    "productName": "MRV-02 Studio",
+    "artifactName": "MRV-02-Studio-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "staged-backend",
+        "to": "app-backend",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "runtime",
+        "to": "runtime",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc",
+          "!**/*.pyo"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.video",
+      "icon": "build-icons/icon.icns",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "icon": "build-icons/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  }
+}

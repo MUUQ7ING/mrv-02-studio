@@ -1,0 +1,229 @@
+@layer components {
+.shell .track-editor-grid .monitor-module-header {
+  justify-content: space-between;
+  min-height: 34px;
+}
+
+.shell .track-editor-grid .monitor-module-header .clip-pill {
+  height: var(--key-h-xs);
+  min-height: var(--key-h-xs);
+}
+
+.track-editor-grid .monitor-controls,
+.track-editor-grid .tape-header,
+.track-editor-grid .io-box,
+.track-editor-grid .lyric-offset-bay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shell .track-editor-grid .tape-header {
+  justify-content: space-between;
+  grid-column: 1 / -1;
+  min-height: 38px;
+}
+
+.shell .track-editor-grid .tape-header .clip-strip {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.shell .track-editor-grid .monitor-col .scrubber-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.shell .track-editor-grid .transport-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.shell .track-editor-grid .tape-points {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px clamp(12px, 2vw, 24px);
+  margin-inline-start: auto;
+  max-width: 100%;
+}
+
+.shell .track-editor-grid .transport-btns,
+.shell .track-editor-grid .io-box {
+  flex: 0 0 auto;
+}
+
+.shell .track-editor-grid .io-box {
+  flex-direction: row;
+  gap: 6px;
+  padding: 2px 0;
+  min-width: 0;
+}
+
+.shell .track-editor-grid .io-top,
+.shell .track-editor-grid .io-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.shell .track-editor-grid .io-readout {
+  min-height: 28px;
+  padding-inline: 5px;
+  color: inherit;
+  background: var(--flat-pill-bg);
+  border: 1px solid var(--border-hair);
+  border-radius: var(--radius-control);
+  font: 650 var(--type-label)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.shell .track-editor-grid .io-readout:hover { border-color: var(--border-strong); }
+
+.shell .track-editor-grid > .side-stack {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  align-content: stretch;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+  padding: 0 0 4px;
+}
+
+.shell .track-editor-grid .track-panel-tabs {
+  padding: 0 6px;
+  display: block;
+}
+
+.shell .track-editor-grid .track-panel-tabs [role="tablist"] {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.shell .track-editor-grid .track-panel-tabs [role="tab"] {
+  flex: 1 0 auto;
+  padding-inline: 6px;
+}
+
+.shell .track-editor-grid .track-inspector {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px 5px;
+}
+
+.shell .track-editor-grid .lyrics-copy-stack {
+  display: grid;
+  grid-template-rows: minmax(128px, var(--lyrics-share)) 6px minmax(126px, var(--copy-share));
+  height: 100%;
+  min-width: 0;
+}
+
+.shell .track-editor-grid .lyrics-copy-stack > .lyrics-col {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+
+.shell .track-editor-grid .side-splitter {
+  display: grid;
+  place-items: center;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.shell .track-editor-grid .side-splitter::after {
+  content: '';
+  width: 36px;
+  height: 2px;
+  background: var(--border-hair);
+  border-radius: var(--radius-control);
+}
+
+.shell .track-editor-grid .side-splitter:is(:hover, :focus-visible)::after {
+  background: var(--selection-signal);
+}
+
+.shell .track-editor-grid .lyrics-scroll {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 2px;
+}
+
+.shell .track-editor-grid .lyric-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 29px;
+  flex: 0 1 auto;
+  min-height: 43px;
+  align-items: center;
+}
+
+.shell .track-editor-grid .lyric-offset-bay {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 4px;
+  border-top: 1px solid var(--border-hair);
+  padding: 6px 8px;
+}
+
+.shell .track-editor-grid .lyric-offset-bay .lyrics-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.shell .track-editor-grid .lyric-offset-bay .lyrics-offset-val {
+  min-width: 5ch;
+}
+
+.shell .track-editor-grid .lyric-source-status {
+  color: var(--text-label);
+  font-size: var(--type-label);
+}
+
+@media (max-width: 920px) {
+  .shell .deck-body.fill-mode:has(> .track-editor-grid) {
+    display: block;
+    overflow: auto;
+  }
+
+  .shell .track-editor-grid.trim-grid { grid-template-rows: auto auto; }
+  .shell .track-editor-grid > .side-stack { min-height: 360px; }
+  .shell .track-editor-grid .track-inspector { overflow: visible; }
+  .shell .track-editor-grid .lyrics-copy-stack {
+    grid-template-rows: auto auto;
+    gap: 8px;
+    height: auto;
+  }
+  .shell .track-editor-grid .lyrics-copy-stack > .lyrics-col { min-height: 226px; }
+  .shell .track-editor-grid .lyrics-copy-stack > .reason-col { min-height: 180px; }
+  .shell .track-editor-grid .side-splitter { display: none; }
+  .shell .track-editor-grid .monitor-col .screen-stage { min-height: 142px; }
+}
+
+.shell .track-editor-grid .lyric-seek {
+  padding: 2px 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+}

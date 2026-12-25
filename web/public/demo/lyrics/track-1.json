@@ -1,0 +1,223 @@
+{
+  "title": "Signal Horizon",
+  "artist": "MRV Synth Lab",
+  "has_translation": true,
+  "has_word_timing": true,
+  "lines": [
+    {
+      "time": 0.5,
+      "end": 3.8,
+      "orig": "Warm analog horizon wakes on the grid",
+      "trans": "温热模拟声场在节拍网格中苏醒",
+      "words": [
+        {
+          "start": 0.5,
+          "end": 0.971,
+          "text": "Warm "
+        },
+        {
+          "start": 0.971,
+          "end": 1.443,
+          "text": "analog "
+        },
+        {
+          "start": 1.443,
+          "end": 1.914,
+          "text": "horizon "
+        },
+        {
+          "start": 1.914,
+          "end": 2.386,
+          "text": "wakes "
+        },
+        {
+          "start": 2.386,
+          "end": 2.857,
+          "text": "on "
+        },
+        {
+          "start": 2.857,
+          "end": 3.329,
+          "text": "the "
+        },
+        {
+          "start": 3.329,
+          "end": 3.8,
+          "text": "grid"
+        }
+      ]
+    },
+    {
+      "time": 4.0,
+      "end": 7.8,
+      "orig": "Kick locks in clean on measure three",
+      "trans": "第三小节强拍精准切入低频脉冲",
+      "words": [
+        {
+          "start": 4.0,
+          "end": 4.543,
+          "text": "Kick "
+        },
+        {
+          "start": 4.543,
+          "end": 5.086,
+          "text": "locks "
+        },
+        {
+          "start": 5.086,
+          "end": 5.629,
+          "text": "in "
+        },
+        {
+          "start": 5.629,
+          "end": 6.171,
+          "text": "clean "
+        },
+        {
+          "start": 6.171,
+          "end": 6.714,
+          "text": "on "
+        },
+        {
+          "start": 6.714,
+          "end": 7.257,
+          "text": "measure "
+        },
+        {
+          "start": 7.257,
+          "end": 7.8,
+          "text": "three"
+        }
+      ]
+    },
+    {
+      "time": 8.0,
+      "end": 11.8,
+      "orig": "Every frame computed from a single timeline",
+      "trans": "每一帧画面都源自同一条确定性时间轴",
+      "words": [
+        {
+          "start": 8.0,
+          "end": 8.543,
+          "text": "Every "
+        },
+        {
+          "start": 8.543,
+          "end": 9.086,
+          "text": "frame "
+        },
+        {
+          "start": 9.086,
+          "end": 9.629,
+          "text": "computed "
+        },
+        {
+          "start": 9.629,
+          "end": 10.171,
+          "text": "from "
+        },
+        {
+          "start": 10.171,
+          "end": 10.714,
+          "text": "a "
+        },
+        {
+          "start": 10.714,
+          "end": 11.257,
+          "text": "single "
+        },
+        {
+          "start": 11.257,
+          "end": 11.8,
+          "text": "timeline"
+        }
+      ]
+    },
+    {
+      "time": 12.0,
+      "end": 15.8,
+      "orig": "Zero drift between browser preview and MP4",
+      "trans": "浏览器预览与离线渲染零时钟漂移",
+      "words": [
+        {
+          "start": 12.0,
+          "end": 12.543,
+          "text": "Zero "
+        },
+        {
+          "start": 12.543,
+          "end": 13.086,
+          "text": "drift "
+        },
+        {
+          "start": 13.086,
+          "end": 13.629,
+          "text": "between "
+        },
+        {
+          "start": 13.629,
+          "end": 14.171,
+          "text": "browser "
+        },
+        {
+          "start": 14.171,
+          "end": 14.714,
+          "text": "preview "
+        },
+        {
+          "start": 14.714,
+          "end": 15.257,
+          "text": "and "
+        },
+        {
+          "start": 15.257,
+          "end": 15.8,
+          "text": "MP4"
+        }
+      ]
+    },
+    {
+      "time": 16.0,
+      "end": 19.4,
+      "orig": "Holding the harmonic bridge for track two",
+      "trans": "稳住和声桥段迎接下一首曲目",
+      "words": [
+        {
+          "start": 16.0,
+          "end": 16.486,
+          "text": "Holding "
+        },
+        {
+          "start": 16.486,
+          "end": 16.971,
+          "text": "the "
+        },
+        {
+          "start": 16.971,
+          "end": 17.457,
+          "text": "harmonic "
+        },
+        {
+          "start": 17.457,
+          "end": 17.943,
+          "text": "bridge "
+        },
+        {
+          "start": 17.943,
+          "end": 18.429,
+          "text": "for "
+        },
+        {
+          "start": 18.429,
+          "end": 18.914,
+          "text": "track "
+        },
+        {
+          "start": 18.914,
+          "end": 19.4,
+          "text": "two"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "trace_id": "trc_demo_director_01",
+  "job_id": "job_demo_director_01",
+  "mode": "replay",
+  "workflow": "playlist_director",
+  "approval_status": "waiting_approval",
+  "approval_token": "tok_demo_replay_director_01",
+  "steps": [
+    {
+      "step": "mir_route",
+      "status": "succeeded",
+      "latency_ms": 14,
+      "summary": "Held-Karp DP 谐波排序完成：8B (120 BPM) → 8B (124 BPM) → 9B (128 BPM)，保持 100% Camelot 兼容且最大 BPM 跳变由 8.0 降至 4.0。"
+    },
+    {
+      "step": "director_generate",
+      "status": "succeeded",
+      "latency_ms": 1180,
+      "summary": "Strict JSON Schema 单次通过：为 3 首曲目生成差异化舞台、≤2 项无冲突修饰器组合、转场与双语推荐语。"
+    },
+    {
+      "step": "qa_verify_repair",
+      "status": "repaired",
+      "latency_ms": 19,
+      "summary": "qa_junctions 检测到交接 #2 切点偏离强拍 +5 帧，确定性回吸附至 1 帧以内（±16.7ms @60fps）。"
+    },
+    {
+      "step": "hitl_approval",
+      "status": "succeeded",
+      "latency_ms": 2,
+      "summary": "已生成受控 PlaylistChanges Patch Diff 并释放 Worker 线程，等待人工审阅确认（支持 50 步 Undo）。"
+    }
+  ],
+  "metrics": {
+    "prompt_tokens": 1420,
+    "completion_tokens": 586,
+    "estimated_cost_usd": 0.0018,
+    "total_latency_ms": 1215,
+    "schema_valid": true,
+    "qa_passed": true,
+    "repair_attempts": 1,
+    "fallback_mode": "none"
+  },
+  "artifact": {
+    "before_order": [
+      "demo-midnight-telemetry",
+      "demo-signal-horizon",
+      "demo-amber-transit"
+    ],
+    "after_order": [
+      "demo-signal-horizon",
+      "demo-amber-transit",
+      "demo-midnight-telemetry"
+    ],
+    "qa_report": {
+      "max_beat_delta_frames": 1,
+      "camelot_path": "8B→8B→9B",
+      "camelot_compat_before": 1.0,
+      "camelot_compat_after": 1.0,
+      "bpm_jump_max_before": 8.0,
+      "bpm_jump_max_after": 4.0,
+      "bpm_jump_mean_before": 6.0,
+      "bpm_jump_mean_after": 4.0,
+      "repaired_junctions": 1,
+      "schema_valid": true
+    },
+    "patch_diff": {
+      "project_id": "demo",
+      "fields": {
+        "transition": {
+          "video_style": "blur_slide",
+          "video_duration": 0.6,
+          "audio_duration": 1.0,
+          "video_beats": 1.0,
+          "audio_beats": 2.0,
+          "bass_swap": false,
+          "audio_style": "bass_swap",
+          "sfx": "none"
+        }
+      },
+      "previous_order": [
+        "demo-signal-horizon",
+        "demo-amber-transit",
+        "demo-midnight-telemetry"
+      ],
+      "order": [
+        "demo-signal-horizon",
+        "demo-amber-transit",
+        "demo-midnight-telemetry"
+      ],
+      "songs": {
+        "demo-signal-horizon": {
+          "visual_effect": "lyric_stage",
+          "visual_modifiers": [
+            "beat_pulse",
+            "background_particles"
+          ],
+          "reason": "120 BPM 8B 开场合成器琶音，第 3 小节强拍推入饱满低频。\n[AI Director] 8B 120 BPM opener locked to measure 3 downbeat."
+        },
+        "demo-amber-transit": {
+          "visual_effect": "cover",
+          "visual_modifiers": [
+            "beat_pulse",
+            "waveform_aura"
+          ],
+          "transition_style": "blur_slide",
+          "audio_transition": "bass_swap",
+          "reason": "124 BPM 8B 同调无缝承接，160Hz 低频互换保持能量连贯。\n[AI Director] Same-key 8B→8B step (+4 BPM) with 160Hz bass-swap continuity."
+        },
+        "demo-midnight-telemetry": {
+          "visual_effect": "cover",
+          "visual_modifiers": [
+            "beat_pulse",
+            "spectrum_terrain"
+          ],
+          "transition_style": "light_leak",
+          "audio_transition": "filter_sweep",
+          "reason": "128 BPM 9B 顺时针和声推进收尾，SVF 对数扫频衔接频谱地形。\n[AI Director] Peak 9B (+1 Camelot, 128 BPM) finale with SVF sweep & spectrum terrain."
+        }
+      }
+    }
+  }
+}

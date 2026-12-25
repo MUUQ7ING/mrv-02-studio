@@ -1,0 +1,287 @@
+@layer components {
+.shell .full-edit.sequence-review {
+  --sequence-controls-space: 138px;
+}
+
+.shell .sequence-review .sequence-monitor .monitor-module-header {
+  justify-content: space-between;
+  min-height: 34px;
+}
+
+.sequence-trim-bridge {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  transform: translateX(-50%);
+  inset-block-start: 0;
+  pointer-events: none;
+}
+
+.sequence-trim-bridge[data-row="bottom"] {
+  inset-block: auto 0;
+}
+
+.sequence-trim-handle {
+  position: relative;
+  width: 16px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #b8c7c3;
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.sequence-trim-handle::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 2px;
+  width: 6px;
+  height: 11px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 4px 100%, 4px 2px, 0 2px);
+  pointer-events: none;
+}
+
+.sequence-trim-handle[data-edge="out"]::after {
+  inset-inline-end: 1px;
+}
+
+.sequence-trim-handle[data-edge="in"]::after {
+  inset-inline-start: 1px;
+  transform: scaleX(-1);
+}
+
+.sequence-trim-bridge[data-row="bottom"] .sequence-trim-handle::after {
+  inset-block: auto 2px;
+  scale: 1 -1;
+}
+
+.sequence-trim-handle[data-selected="true"] {
+  color: var(--tape-selection-edge);
+}
+
+.sequence-trim-handle:hover,
+.sequence-trim-handle:focus-visible,
+.sequence-trim-handle[data-dragging="true"] {
+  color: #fff;
+  background: #101a1866;
+}
+
+.sequence-trim-handle:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .sequence-trim-handle {
+    width: 22px;
+  }
+}
+
+.sequence-trim-guide {
+  position: absolute;
+  z-index: 5;
+  inset-block: 0;
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 1px 4px #0009;
+  pointer-events: none;
+}
+
+.shell .sequence-review .sequence-transport .transport-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: var(--key-h-s);
+}
+
+.shell .sequence-review .sequence-junction-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  height: var(--key-h-s);
+  overflow: visible;
+}
+
+.shell .sequence-review .sequence-junction-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.shell .sequence-review .sequence-junction-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: var(--key-h-s);
+  min-height: var(--key-h-s);
+  padding: 0 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.shell .sequence-review .sequence-junction-key.is-aligned {
+  border-color: color-mix(in srgb, var(--led-green) 62%, var(--border));
+  color: var(--led-green);
+}
+
+.shell .sequence-review .sequence-junction-warn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--led-amber) 55%, transparent);
+  background: color-mix(in srgb, var(--led-amber) 14%, transparent);
+  color: var(--led-amber);
+  flex-shrink: 0;
+}
+
+.shell .sequence-review .sequence-bpm-bridge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-hair);
+  background: color-mix(in srgb, var(--bg-well) 55%, transparent);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.shell .sequence-review .sequence-bpm-bridge .bridge-neighbor {
+  color: var(--ink-mute);
+}
+
+.shell .sequence-review .sequence-bpm-bridge .bridge-arrow {
+  color: var(--ink-mute);
+  opacity: 0.6;
+  font-size: 9px;
+}
+
+.shell .sequence-review .sequence-bpm-bridge .bridge-current {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.shell .sequence-review .sequence-clip-transport {
+  margin-inline-start: 0;
+  flex-shrink: 0;
+}
+
+@container (max-width: 520px) {
+  .shell .sequence-review .sequence-bpm-bridge {
+    display: none;
+  }
+}
+
+.shell .sequence-review .full-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shell .sequence-review .full-inspector .song-inspector {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.shell .sequence-review .sequence-inspector-tabs {
+  flex: 0 0 auto;
+  padding-inline: 6px;
+}
+
+.shell .sequence-review .sequence-inspector-tabs [role="tablist"] {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+}
+
+.shell .sequence-review .sequence-inspector-tabs [role="tab"] {
+  flex: 1 1 0;
+}
+
+.shell .sequence-review .sequence-clip-editor {
+  display: grid;
+  grid-template-rows: auto minmax(210px, 1fr);
+  gap: 6px;
+  min-height: 100%;
+  min-width: 0;
+}
+
+.shell .sequence-review .sequence-clip-editor .sequence-clip {
+  margin-bottom: 0;
+}
+
+.shell .sequence-review .sequence-clip-selector {
+  max-width: 196px;
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+.shell .sequence-review .sequence-clip-times {
+  margin-bottom: 0;
+}
+
+.shell .sequence-review .sequence-clip-editor .reason-textarea {
+  min-height: 110px;
+}
+
+@media (max-width: 1060px) {
+  .shell .full-edit.sequence-review {
+    grid-template-rows: max-content max-content;
+    gap: 12px 0;
+  }
+
+  .shell .sequence-review .full-inspector .song-inspector {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .shell .sequence-review .sequence-clip-editor {
+    min-height: 0;
+  }
+
+  .shell .sequence-review .sequence-monitor :is(.screen-bezel, .screen-frame) {
+    flex: none;
+    min-height: 0;
+  }
+}
+
+@media (min-width: 1061px) {
+  .shell .sequence-review .sequence-monitor {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .shell .sequence-review .sequence-monitor .screen-bezel { min-height: 150px; }
+
+  .shell .sequence-review .sequence-monitor .screen-stage:not(:fullscreen) {
+    flex: 1 1 0;
+    max-height: none;
+  }
+
+  .shell .sequence-review .sequence-tape-track { height: 44px; }
+}
+}

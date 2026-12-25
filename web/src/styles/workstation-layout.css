@@ -1,0 +1,241 @@
+@layer components {
+.fx-workbench > .shell:not([data-workstation3d]) { z-index: 32; }
+
+@media (max-width: 1060px) {
+  .fx-workbench > .shell {
+    --default-workstation-height: min(clamp(700px, 74dvh, 1040px), calc(100dvh - 68px));
+  }
+}
+
+@media (max-width: 1060px) and (min-width: 376px) and (min-height: 720px) {
+  .fx-workbench > .shell {
+    --default-workstation-height: min(clamp(700px, 74dvh, 1040px), calc(100dvh - 88px));
+  }
+}
+
+.shell .topbar {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.shell .topbar .brand-plate { margin-inline-end: 0; }
+
+.project-module {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  width: min(100%, 252px);
+  justify-self: start;
+}
+
+.project-display {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  box-sizing: border-box;
+  padding-inline: 8px;
+  border: 1px solid #335052;
+  border-radius: var(--radius-control);
+  background: #162527;
+  color: #c5e0dc;
+  font: 550 var(--type-reading)/1 var(--font-mono);
+}
+
+.project-display-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workbench-task-progress {
+  color: var(--ink);
+  font: 650 var(--type-label)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.shell .topbar .output-key {
+  inline-size: 62px;
+  min-inline-size: 62px;
+}
+
+.workbench-top-controls .project-key { flex: none; }
+
+.shell .topbar .topbar-right { gap: 6px; }
+.shell .topbar .topbar-right > .edit-mode-keys { margin-inline-start: 0; margin-inline-end: 4px; }
+.shell .topbar .topbar-right > .studio-key { margin-inline-start: 0; }
+
+.shell .deck-command-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 10px;
+  row-gap: 3px;
+  padding-block: 4px;
+}
+
+.shell .deck-command-bar .deck-bar-left { flex: 1 1 220px; }
+.shell .deck-command-bar .deck-id { width: 100%; }
+
+.shell .deck-command-bar .deck-title {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.shell .deck-command-bar .deck-sub {
+  flex: 0 999 auto;
+  min-width: min(8ch, 22%);
+  max-width: none;
+}
+.shell .deck-command-bar .deck-bar-right { font-size: var(--type-label); }
+
+.deck-edit-controls,
+.deck-history {
+  display: flex;
+  align-items: center;
+}
+
+.deck-edit-controls { gap: 8px; }
+.deck-panel-tabs [role="tablist"] {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  gap: 2px;
+}
+.deck-panel-tabs [role="tab"] {
+  min-width: 30px;
+  padding-inline: 7px;
+}
+.deck-history { gap: 3px; }
+
+.deck-history .te-btn:disabled { opacity: 0.45; }
+
+@container (max-width: 640px) {
+  .shell .deck-command-bar .deck-title-wrap {
+    display: block;
+    width: 100%;
+  }
+}
+
+@container (max-width: 390px) {
+  .shell .topbar { column-gap: 6px; }
+  .project-module { gap: 3px; }
+  .project-display { padding-inline: 6px; }
+}
+
+/* Batch & Logs drawers share unified fixed top-right positioning via .workbench-drawer in op1/workstation.css. */
+
+.shell {
+  --key-bank-gap: 4px;
+  --bottom-key-inset: 10px;
+}
+
+.shell .topbar .te-btn.icon-key:not(.output-key, :has(.icon-key-readout)) {
+  inline-size: var(--key-h-m);
+  min-inline-size: var(--key-h-m);
+  block-size: var(--key-h-m);
+  min-block-size: var(--key-h-m);
+  padding: 0;
+  flex: none;
+}
+
+.shell .workspace .te-btn.icon-key:not(.output-key, :has(.icon-key-readout)),
+.shell .workspace .clip-strip .te-btn.icon-key,
+.shell .song-inspector .te-btn.icon-key:not(.output-key, :has(.icon-key-readout)),
+.shell .song-inspector .te-btn-xs.icon-key,
+.shell .song-inspector .te-btn-sm.icon-key {
+  inline-size: var(--key-h-s);
+  min-inline-size: var(--key-h-s);
+  block-size: var(--key-h-s);
+  min-block-size: var(--key-h-s);
+  padding: 0;
+  flex: none;
+}
+
+.shell .workspace .clip-strip .clip-pill {
+  block-size: var(--key-h-s);
+  min-block-size: var(--key-h-s);
+}
+
+.shell :is(.monitor-controls, .transport-btns, .deck-history) {
+  gap: var(--key-bank-gap);
+}
+
+.shell :is(.monitor-controls, .transport-btns, .rack-footer) .te-btn:not(:active) { transform: none; }
+
+.workbench-top-controls [role="group"] .task-key:has(> .te-led) {
+  position: relative;
+}
+
+.workbench-top-controls [role="group"] .task-key > .te-led {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  width: 4px;
+  height: 4px;
+}
+
+.shell .track-editor-grid .io-btns {
+  align-items: center;
+  padding-block-end: 0;
+}
+
+.shell .track-editor-grid .io-box { padding-block: 0; }
+
+.workbench-top-controls .icon-key {
+  width: 24px;
+  min-width: 24px;
+  padding: 0;
+}
+
+.workbench-control-group :is(.workbench-top-btn, .workstation-view-switch) {
+  min-inline-size: 38px;
+  padding-inline: 5px;
+}
+
+@media (min-width: 1061px) {
+  .shell .rack { padding-block-end: calc(var(--bottom-key-inset) - 1px); }
+  .shell .rack[data-expanded='false'] { padding-inline: 7px; }
+
+  .shell :is(.monitor-col, .sequence-monitor) {
+    padding-block-end: var(--bottom-key-inset);
+  }
+
+  .shell :is(.monitor-col, .sequence-monitor) .scrubber-box,
+  .shell :is(.monitor-col, .sequence-monitor) .transport-row {
+    padding-block-end: 0;
+  }
+}
+
+.shell .rack .rack-width-key {
+  width: var(--key-h-s);
+  min-width: var(--key-h-s);
+  height: var(--key-h-s);
+  min-height: var(--key-h-s);
+  padding: 0;
+}
+
+.shell :is(.topbar, .deck-edit-controls) .edit-mode-keys [role='tab'] {
+  flex: 0 0 44px;
+  min-width: 44px;
+  height: var(--key-h-m);
+  min-height: var(--key-h-m);
+  padding: 0;
+}
+
+.shell .track-editor-grid .lyric-row {
+  grid-template-columns: auto minmax(0, 1fr) var(--key-h-s);
+}
+
+@media (min-width: 1061px) {
+  .shell .track-editor-grid > .side-stack:has(.lyrics-copy-stack) { padding-block-end: 0; }
+  .shell .track-editor-grid .track-inspector:has(> .lyrics-copy-stack) { padding-block-end: 1px; }
+  .shell .sequence-review .sequence-clip-editor { padding-block-end: 1px; }
+}
+}

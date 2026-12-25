@@ -1,0 +1,255 @@
+:root,
+[data-theme="light"] {
+  --platinum-0: #fbfaf7;
+  --platinum-50: #f6f5f0;
+  --platinum-100: #efede7;
+  --platinum-200: #e5e2da;
+  --platinum-300: #d8d5cc;
+  --platinum-400: #beb9ae;
+  --platinum-500: #959086;
+  --platinum-600: #6b6861;
+  --platinum-700: #464852;
+  --platinum-800: #2c2f3b;
+  --platinum-900: #222633;
+
+  --bg-chassis: var(--platinum-200);
+  --chassis-dot: rgb(27 26 24 / 10%);
+  --bg-panel: var(--platinum-100);
+  --bg-panel-alt: #f1efe9;
+  --bg-paper: var(--platinum-0);
+  --bg-well: var(--platinum-300);
+  --bg-input: #f7f6f2;
+  --bg-screen: #101215;
+  --bg-screen-grid: #22252b;
+  --bg-ink: var(--platinum-900);
+
+  --ink: var(--platinum-900);
+  --ink-dim: #464852;
+  --ink-mute: #676870;
+  --ink-on-dark: var(--platinum-0);
+  --screen-ink: #ebedf0;
+  --screen-dim: #8a8f98;
+
+  --border-hair: var(--platinum-300);
+  --border: var(--platinum-400);
+  --border-strong: var(--platinum-600);
+  --border-ink: var(--platinum-900);
+
+  --accent: #e05324;
+  --accent-hover: #ea6235;
+  --accent-press: #c44318;
+  --accent-soft: #f4dfd5;
+  --led-green: #2e8f57;
+  --led-green-soft: #cfe6d6;
+  --led-amber: #c98624;
+  --led-red: #d44235;
+  --led-red-soft: #f2d5d0;
+  --led-off: var(--platinum-400);
+
+  --screen-blue: #5ea2f2;
+  --screen-yellow: #f0c24b;
+  --screen-green: #4fcf88;
+  --screen-red: #ff5b4f;
+  --screen-orange: #e05324;
+
+  --btn-bg: var(--platinum-50);
+  --btn-hover: var(--platinum-0);
+  --btn-dark-bg: var(--platinum-900);
+  --btn-dark-ink: var(--platinum-0);
+
+  --shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(27, 26, 24, 0.06), 0 1px 0 rgba(27, 26, 24, 0.14);
+  --shadow-control-press: inset 0 1px 2px rgba(27, 26, 24, 0.2);
+  --shadow-inset: inset 0 1px 2px rgba(27, 26, 24, 0.14);
+  --shadow-bezel: inset 0 1px 2px rgba(27, 26, 24, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.55), 0 1px 0 rgba(255, 255, 255, 0.78);
+  --shadow-screen: inset 0 0 0 1px #000000, inset 0 2px 8px rgba(0, 0, 0, 0.72);
+  --screen-pixels: radial-gradient(circle, rgba(255, 255, 255, 0.04) 0.6px, transparent 0.9px) 0 0 / 3px 3px;
+  --screen-glass: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 36%);
+  --glass-float: rgba(27, 26, 24, 0.9);
+  --dots-grille: radial-gradient(circle, var(--platinum-400) 1px, transparent 1.2px) 0 0 / 6px 6px;
+  --tick-minor: rgba(100, 95, 87, 0.26);
+  --tick-major: rgba(27, 26, 24, 0.44);
+}
+
+[data-theme="dark"] {
+  --bg-chassis: #111111;
+  --chassis-dot: rgb(255 255 255 / 8%);
+  --bg-panel: #111111;
+  --bg-panel-alt: #1a1a1a;
+  --bg-paper: #1a1a1a;
+  --bg-well: #080808;
+  --bg-input: #111111;
+  --bg-screen: #000000;
+  --bg-screen-grid: #222222;
+  --bg-ink: #e8e8e8;
+
+  --ink: #e8e8e8;
+  --ink-dim: #a3a3a3;
+  --ink-mute: #a3a3a3;
+  --ink-on-dark: #080808;
+  --screen-ink: #e8e8e8;
+  --screen-dim: #a3a3a3;
+
+  --border-hair: #222222;
+  --border: #333333;
+  --border-strong: #666666;
+  --border-ink: #777777;
+
+  --accent: #c8cdd3;
+  --accent-hover: #e8e8e8;
+  --accent-press: #a3a3a3;
+  --accent-soft: rgb(242 243 244 / 12%);
+  --led-green: #4fcf88;
+  --led-green-soft: rgba(79, 207, 136, 0.18);
+  --led-amber: #f4c744;
+  --led-red: #ff5b4f;
+  --led-red-soft: rgba(255, 91, 79, 0.18);
+  --signal-render: #d71921;
+  --led-off: #3a3e43;
+
+  --screen-blue: #5ea2f2;
+  --screen-yellow: #f4c744;
+  --screen-green: #4fcf88;
+  --screen-red: #ff5b4f;
+  --screen-orange: #ff6a2b;
+
+  --btn-bg: #1a1a1a;
+  --btn-hover: #262626;
+  --btn-dark-bg: #1a1a1a;
+  --btn-dark-ink: #e8e8e8;
+
+  --shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.4), 0 1px 0 rgba(0, 0, 0, 0.6);
+  --shadow-control-press: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+  --shadow-inset: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+  --shadow-bezel: inset 0 1px 2px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-screen: inset 0 0 0 1px #000000, inset 0 2px 10px rgba(0, 0, 0, 0.85);
+  --screen-pixels: radial-gradient(circle, rgba(255, 255, 255, 0.04) 0.6px, transparent 0.9px) 0 0 / 3px 3px;
+  --screen-glass: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 38%);
+  --glass-float: #111111;
+  --dots-grille: radial-gradient(circle, #393e45 1px, transparent 1.2px) 0 0 / 6px 6px;
+  --tick-minor: rgb(174 179 186 / 24%);
+  --tick-major: rgb(242 243 244 / 44%);
+}
+
+:root {
+  --font-sans: 'Archivo Variable', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: var(--font-sans);
+  --type-legend: 10px;
+  --type-label: 11px;
+  --type-control: 12px;
+  --type-reading: 14px;
+  --type-title: 16px;
+  --type-readout: 24px;
+  --type-display: 34px;
+  --shell-inset: 12px;
+  --radius-shell: 18px;
+  --radius-panel: 2px;
+  --radius-control: 2px;
+  --ease-detent: cubic-bezier(0.3, 0.7, 0.2, 1);
+  --dur-press: 70ms;
+  --dur-quick: 140ms;
+  --dur-move: 240ms;
+}
+
+:is(.shell, .fx-companion, .task-console, .workbench-drawer, .command-palette, .viewport-toast-dock) {
+  --case-top: #efede7;
+  --case-base: #e5e2da;
+  --case-edge: #c0bcb2;
+  --panel-top: #efede7;
+  --panel-base: #e5e2da;
+  --key-top: #f9f8f4;
+  --key-base: #f2f0ea;
+  --key-edge: #c6c2b8;
+  --hardware-ink: #222633;
+  --highlight: #fffefae6;
+  --shadow: #1b1a181c;
+  --orange: #e05324;
+  --bg-chassis: #e5e2da;
+  --bg-panel: var(--workbench-case-reference);
+  --bg-panel-alt: #f0eee8;
+  --bg-paper: #fbfaf7;
+  --bg-well: #d8d5cc;
+  --bg-input: #f6f5f0;
+  --ink: #222633;
+  --ink-dim: #464852;
+  --ink-mute: #676870;
+  --border-hair: #d8d5cc;
+  --border: #c6c2b8;
+  --border-strong: #a7a399;
+  --border-ink: #7d7a72;
+  --accent: #4c5261;
+  --accent-hover: #383d4a;
+  --accent-press: #2c303b;
+  --accent-soft: #dedbd2;
+  --module-face: linear-gradient(180deg, var(--panel-top), var(--panel-base));
+  --module-shadow: inset 0 1px 0 var(--highlight), 0 2px 2px var(--shadow);
+  --key-face: linear-gradient(155deg, var(--key-top), var(--key-base));
+  --key-relief: inset 0 1px 0 var(--highlight), inset 0 -1px 0 #1b1a1814, 0 2px 0 var(--key-edge), 0 4px 6px -1px rgba(27, 26, 24, 0.14);
+  --recess: inset 0 2px 4px var(--shadow), inset 0 -1px 0 var(--highlight);
+  --case-rim: #c4c0b6;
+  --mounting-bed: #d8d5cc;
+  --module-edge: #c6c2b8;
+  --key-depressed: inset 0 2px 4px var(--shadow), 0 1px 0 var(--key-edge);
+  --shell-drop: 0 2px 0 #b3afa5, 0 4px 0 #1b1a1830, 0 16px 26px -10px #0000005c, 0 32px 58px -18px #00000052;
+  --signal-export: #e05324;
+  --monitor-glass: #101215;
+  --monitor-signal: #85d8bd;
+  --material-key-radius: 5px;
+  --material-key-edge: inset 0 1px 0 var(--highlight), inset 0 -2px 0 var(--key-edge), 0 2px 0 var(--key-edge);
+  --selection-signal: #e05324;
+  --export-signal: #c44318;
+  --monitor-glass-ink: #ebedf0;
+  --module-top-edge: #ffffffd9;
+  --module-foot: #b3afa5;
+  --module-contact: #1b1a1822;
+  --module-relief: inset 0 1px 0 var(--module-top-edge), 0 1px 0 var(--module-foot);
+  --module-recess: inset 0 2px 4px var(--module-contact), 0 1px 0 var(--module-top-edge);
+  --lyrics-selection: color-mix(in srgb, var(--screen-blue) 65%, #6e777f);
+  --tape-selection: color-mix(in srgb, var(--screen-orange) 35%, transparent);
+  --tape-selection-edge: color-mix(in srgb, var(--screen-orange) 68%, var(--monitor-glass-ink));
+  --tape-transition-stripes: repeating-linear-gradient(135deg, #b9d3cb80 0 1px, #b9d3cb22 1px 3px);
+}
+
+[data-theme='dark'] :is(.shell, .fx-companion, .task-console, .workbench-drawer, .command-palette, .viewport-toast-dock) {
+  --case-top: #111111;
+  --case-base: #0b0b0b;
+  --case-edge: #080808;
+  --panel-top: #1a1a1a;
+  --panel-base: #111111;
+  --key-top: #262626;
+  --key-base: #1a1a1a;
+  --key-edge: #080808;
+  --hardware-ink: #e8e8e8;
+  --highlight: rgb(242 243 244 / 15%);
+  --shadow: #0a0a1069;
+  --bg-chassis: #0b0b0b;
+  --bg-panel: #0b0b0b;
+  --bg-panel-alt: #1a1a1a;
+  --bg-paper: #1a1a1a;
+  --bg-well: #080808;
+  --bg-input: #111111;
+  --ink: #e8e8e8;
+  --ink-dim: #a3a3a3;
+  --ink-mute: #a3a3a3;
+  --border-hair: #222222;
+  --border: #333333;
+  --border-strong: #666666;
+  --border-ink: #777777;
+  --accent: #e8e8e8;
+  --accent-hover: #e8e8e8;
+  --accent-press: #a3a3a3;
+  --accent-soft: #262626;
+  --case-rim: #080808;
+  --mounting-bed: #111111;
+  --module-edge: #333333;
+  --shell-drop: none;
+  --signal-export: #ffffff;
+  --export-signal: var(--signal-export);
+  --selection-signal: #e8e8e8;
+  --monitor-glass: #080808;
+  --monitor-glass-ink: #e8e8e8;
+  --module-top-edge: rgb(242 243 244 / 14%);
+  --module-foot: #121417;
+  --module-contact: #07080b90;
+  --tape-selection: rgb(242 243 244 / 14%);
+  --tape-selection-edge: #e8e8e8;
+}

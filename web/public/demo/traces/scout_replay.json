@@ -1,0 +1,96 @@
+{
+  "trace_id": "trc_demo_scout_01",
+  "job_id": "job_demo_scout_01",
+  "mode": "replay",
+  "workflow": "contact_sheet_scout",
+  "approval_status": "approved",
+  "approval_token": "tok_demo_replay_scout_01",
+  "steps": [
+    {
+      "step": "candidate_recall",
+      "status": "succeeded",
+      "latency_ms": 210,
+      "summary": "多源检索召回 4 条脱敏候选样本，完成标题规范化与时长过滤。"
+    },
+    {
+      "step": "contact_sheet_compose",
+      "status": "succeeded",
+      "latency_ms": 95,
+      "summary": "免下载提取 20%/50%/80% 三帧并合成单张 4×3 导播监看图（视觉 Token 较 12 单图下降 ~83%）；MAD 预筛标出 #2 为静态封面 (0.4)。"
+    },
+    {
+      "step": "vlm_rerank",
+      "status": "succeeded",
+      "latency_ms": 840,
+      "summary": "单次 VLM (detail:low) 评审完成，0.68 VLM + 0.32 Heuristic 融合推荐 #0 (94 分)，剔除静态音频 #2 (18 分)。"
+    }
+  ],
+  "metrics": {
+    "prompt_tokens": 920,
+    "completion_tokens": 310,
+    "estimated_cost_usd": 0.0011,
+    "total_latency_ms": 1145,
+    "schema_valid": true,
+    "qa_passed": true,
+    "repair_attempts": 0,
+    "fallback_mode": "none"
+  },
+  "artifact": {
+    "contact_sheet_url": "traces/contact_sheet_sample.webp",
+    "token_saving_vs_12_images_pct": 83,
+    "candidates": [
+      {
+        "id": "demo-cand-0",
+        "title": "MRV Synth Lab — Signal Horizon (Official Visual MV · 1080p60)",
+        "uploader": "MRV Synth Lab Official",
+        "duration_str": "3:24",
+        "url": "https://example.org/cc0/signal-horizon-official-mv",
+        "thumbnail": "covers/track-1.webp",
+        "platform": "youtube",
+        "scout_score": 94,
+        "scout_tag": "官方 MV",
+        "scout_reason": "三帧场景切换丰富 (MAD 24.8)，画幅洁净无水印，优先推荐",
+        "recommended": true
+      },
+      {
+        "id": "demo-cand-1",
+        "title": "MRV Synth Lab — Signal Horizon (Modular Studio Live Session)",
+        "uploader": "Telemetry Sessions",
+        "duration_str": "3:31",
+        "url": "https://example.org/cc0/signal-horizon-live",
+        "thumbnail": "covers/track-2.webp",
+        "platform": "youtube",
+        "scout_score": 71,
+        "scout_tag": "高清现场",
+        "scout_reason": "动态灯光现场 (MAD 14.2)，可用作备选实拍素材",
+        "recommended": false
+      },
+      {
+        "id": "demo-cand-3",
+        "title": "Signal Horizon — Kinetic Lyric Visualizer",
+        "uploader": "TypeGrid Archive",
+        "duration_str": "3:20",
+        "url": "https://example.org/cc0/signal-horizon-lyrics",
+        "thumbnail": "covers/track-3.webp",
+        "platform": "bilibili",
+        "scout_score": 34,
+        "scout_tag": "纯歌词版",
+        "scout_reason": "三帧仅含文字滚动 (MAD 4.1)，与工作台内建歌词层冲突",
+        "recommended": false
+      },
+      {
+        "id": "demo-cand-2",
+        "title": "Signal Horizon (Official Audio · Static Album Art)",
+        "uploader": "MRV Synth Lab - Topic",
+        "duration_str": "3:20",
+        "url": "https://example.org/cc0/signal-horizon-static-audio",
+        "thumbnail": "covers/track-1.webp",
+        "platform": "youtube",
+        "scout_score": 18,
+        "scout_tag": "静态封面",
+        "scout_reason": "20%/50%/80% 三帧像素几乎完全静止 (MAD 0.4)，已自动排雷剔除",
+        "recommended": false
+      }
+    ]
+  }
+}

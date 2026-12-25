@@ -1,0 +1,145 @@
+{
+  "output_sequence_name": "Electronic & Indie Reference Timeline",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "fps": 60,
+  "transition": {
+    "video_style": "cross_dissolve",
+    "video_duration": 0.6,
+    "audio_duration": 0.8
+  },
+  "intro": {
+    "enabled": false,
+    "text": "",
+    "auto_duration": true,
+    "duration": 8.0,
+    "bg_mode": "black"
+  },
+  "songs": [
+    {
+      "title": "Dream Dream Dream",
+      "artist": "Madeon",
+      "album": "Good Faith",
+      "media_source": "local",
+      "start": "0:01.4",
+      "end": "0:35.4",
+      "reason": "Layered gospel-chop intro with high transient density, ideal for beat-locked fade entry.",
+      "reason_mode": "auto",
+      "reason_timings": [],
+      "transition_style": "inherit",
+      "visual_effect": "auto",
+      "visual_modifiers": [],
+      "lyrics_enabled": true,
+      "lyrics_offset": 0.8,
+      "shadow_boost": "auto"
+    },
+    {
+      "title": "Look at the Sky",
+      "artist": "Porter Robinson",
+      "album": "Nurture",
+      "media_source": "local",
+      "start": "1:10.8",
+      "end": "2:01.6",
+      "reason": "Bright major-key chorus drop with clear vocal phrasing for word-timed subtitle sync.",
+      "reason_mode": "auto",
+      "reason_timings": [],
+      "transition_style": "inherit",
+      "visual_effect": "auto",
+      "visual_modifiers": [],
+      "lyrics_enabled": true,
+      "lyrics_offset": 0.0,
+      "shadow_boost": "auto"
+    },
+    {
+      "title": "Holy Dance",
+      "artist": "Sakanaction",
+      "album": "Sakana Zukan",
+      "media_source": "local",
+      "start": "3:57.8",
+      "end": "5:14.1",
+      "reason": "Driving four-on-the-floor synth-rock climax suited for blur-slide and bass-swap transitions.",
+      "reason_mode": "auto",
+      "reason_timings": [],
+      "transition_style": "inherit",
+      "visual_effect": "auto",
+      "visual_modifiers": [],
+      "lyrics_enabled": true,
+      "lyrics_offset": 9.4,
+      "shadow_boost": "auto"
+    },
+    {
+      "title": "river relief",
+      "artist": "PAS TASTA / Soushi Sakiyama",
+      "album": "GOOD POP",
+      "media_source": "local",
+      "start": "1:04.6",
+      "end": "1:42.1",
+      "reason": "Hyperpop percussive break showcasing audio-reactive waveform and beat-pulse modifiers.",
+      "reason_mode": "auto",
+      "reason_timings": [],
+      "transition_style": "inherit",
+      "visual_effect": "auto",
+      "visual_modifiers": [],
+      "lyrics_enabled": true,
+      "lyrics_offset": 0.0,
+      "shadow_boost": "auto"
+    },
+    {
+      "title": "Haikei, Natsu ni Oboreru",
+      "artist": "n-buna",
+      "album": "Hana to Mizuame, Saishuu Densha",
+      "media_source": "local",
+      "start": "0:08.8",
+      "end": "0:51.9",
+      "reason": "Guitar-driven rhythmic intro paired with 3D floating cover stage and particle atmosphere.",
+      "reason_mode": "auto",
+      "reason_timings": [],
+      "transition_style": "inherit",
+      "visual_effect": "cover",
+      "visual_modifiers": [
+        "float_3d"
+      ],
+      "lyrics_enabled": true,
+      "lyrics_offset": 0.0,
+      "shadow_boost": "auto"
+    },
+    {
+      "title": "Lifted Up (1985)",
+      "artist": "Passion Pit",
+      "album": "Kindred",
+      "media_source": "local",
+      "start": "1:21.6",
+      "end": "1:59.3",
+      "reason": "Upbeat synth-pop chorus demonstrating mid-tempo transition framing and bright-scene HUD boost.",
+      "reason_mode": "auto",
+      "reason_timings": [],
+      "transition_style": "inherit",
+      "visual_effect": "auto",
+      "visual_modifiers": [],
+      "lyrics_enabled": true,
+      "lyrics_offset": 0.0,
+      "shadow_boost": "auto"
+    },
+    {
+      "title": "Overthrower",
+      "artist": "acloudyskye",
+      "album": "What Do You Want!",
+      "media_source": "local",
+      "start": "3:47.1",
+      "end": "5:08.2",
+      "reason": "Wide-dynamic melodic electronic finale showcasing lyric stage typography with beat-pulse accents.",
+      "reason_mode": "auto",
+      "reason_timings": [],
+      "transition_style": "inherit",
+      "visual_effect": "lyric_stage",
+      "visual_modifiers": [
+        "beat_pulse"
+      ],
+      "lyrics_enabled": true,
+      "lyrics_offset": 0.0,
+      "shadow_boost": "auto"
+    }
+  ]
+}

@@ -1,0 +1,174 @@
+@layer components {
+.workbench-top-controls {
+  position: fixed;
+  inset: 8px 34px auto;
+  z-index: 120;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.workbench-top-controls :is(button, dialog, .project-display, .tools-menu, .task-console) {
+  pointer-events: auto;
+}
+
+.workbench-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .workbench-top-controls { inset-inline: 8px; }
+  .workbench-actions { gap: 6px; }
+}
+
+.workbench-control-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.workbench-top-controls .icon-key {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+}
+
+.workbench-top-controls .tools-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.workbench-top-btn,
+.workstation-view-switch,
+.workstation-front {
+  height: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 3px 9px;
+  color: var(--ink);
+  background: var(--bg-paper);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.workbench-top-btn[aria-pressed='true'],
+.workstation-view-switch[aria-pressed='true'] {
+  border-color: var(--selection-signal);
+}
+
+.workstation-view-status {
+  color: var(--ink);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.workstation-orbit-surface,
+.workstation-model {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.workstation-orbit-surface {
+  z-index: 1;
+  touch-action: none;
+  cursor: grab;
+}
+
+.workstation-orbit-surface[data-dragging] { cursor: grabbing; }
+
+.workstation-model {
+  z-index: 3;
+  pointer-events: none;
+}
+
+.shell[data-workstation3d] {
+  z-index: 2;
+  transform: var(--workstation-projection);
+  transform-origin: 0 0;
+  clip-path: inset(0 round var(--radius-shell));
+  box-shadow: none;
+  outline: none;
+}
+
+.shell[data-workstation3d] .screen-frame,
+.shell[data-workstation3d] .screen-stage {
+  isolation: isolate;
+}
+
+.shell[data-workstation3d] .screen-stage * {
+  backdrop-filter: none !important;
+}
+
+.shell[data-workstation3d] :is(.brand-name, .brand-caption, .brand-print-jp, .print-legend, .workstation-print-strip) {
+  mix-blend-mode: normal;
+}
+
+.shell[data-workstation3d][data-workstation-orbiting] {
+  clip-path: inset(-40px);
+  box-shadow: 5px 11px 20px rgb(0 0 0 / 15%);
+}
+
+.shell[data-workstation3d][data-workstation-backside] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#root:has(.shell[data-workstation3d]) .workbench-surface::before,
+#root:has(.shell[data-workstation3d]) .workbench-surface::after { display: none; }
+
+:root:has(.shell[data-workstation3d]),
+body:has(.shell[data-workstation3d]),
+#root:has(.shell[data-workstation3d]),
+.fx-workbench:has(> .shell[data-workstation3d]) {
+  overflow: hidden;
+  height: 100dvh;
+  overscroll-behavior: none;
+}
+
+.shell[data-workstation3d] :is(.scrubber-track, .sequence-scrub) { touch-action: none; }
+
+.shell[data-workstation3d] [data-3d-solid] {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+
+.shell[data-workstation3d] [data-3d-btn] {
+  translate: var(--k3d-x, 0px) var(--k3d-y, 0px);
+}
+
+.shell[data-workstation3d] .scrubber-handle[data-3d-solid] {
+  color: transparent !important;
+}
+
+.shell[data-workstation3d] [data-3d-solid] > svg,
+.shell[data-workstation3d] .knob-grip[data-3d-solid]::after { visibility: hidden; }
+
+.shell[data-workstation3d] .fx-encoder-readout[data-3d-display] {
+  box-shadow: inset 0 1px 4px #0008;
+}
+
+.shell[data-workstation3d] .fx-modifier-fader[data-3d-fader] .fx-fader-track {
+  background: none;
+  box-shadow: none;
+}
+
+.shell[data-workstation3d] .fx-modifier-fader[data-3d-fader] .fx-fader-cap { visibility: hidden; }
+
+[data-theme="light"] .shell[data-workstation3d] .fx-modifier-fader[data-3d-fader] .fx-fader-cap {
+  visibility: visible;
+  translate: var(--k3d-x, 0px) var(--k3d-y, 0px);
+  box-shadow: var(--light-key-rim);
+}
+
+.shell.workstation-modal-host { display: contents; }
+}

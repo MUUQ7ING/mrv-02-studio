@@ -1,0 +1,183 @@
+.fx-rack {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.shell .fx-rack .fx-block {
+  padding: 7px 10px;
+}
+
+.fx-scope-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-bottom: 1px solid var(--border-hair);
+}
+
+.fx-scope-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fx-scope-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fx-scope-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 20px;
+}
+
+.fx-scope-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+.fx-scope-badge.custom {
+  color: var(--ink);
+}
+
+.fx-scope-reset {
+  flex-shrink: 0;
+  min-height: 20px;
+  padding: 0 7px;
+  font-size: 10px;
+}
+
+.fx-rack-stage {
+  border-bottom: 1px solid var(--border-hair);
+}
+
+.fx-rack-mods {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fx-rack-mods > .fx-block-head {
+  margin-bottom: 0;
+}
+
+.fx-rack-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.fx-rack-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fx-rack-group-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: var(--ink-mute);
+}
+
+.fx-rack-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.fx-rack-mod-cell {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.shell .fx-rack .fx-rack-mod-key,
+.shell .fx-rack .fx-rack-mod-key.andeus-key,
+.fx-rack .fx-rack-mod-key {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 7px;
+  gap: 4px;
+  font-size: 11px;
+  justify-content: flex-start;
+}
+
+.shell .fx-rack .fx-rack-mod-key.has-gear,
+.fx-rack .fx-rack-mod-key.has-gear {
+  padding-right: 24px;
+}
+
+.fx-rack-mod-key .mod-key-lead {
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fx-rack-mod-key .mod-key-lead > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fx-rack-mod-key:disabled,
+.fx-rack-mod-key.disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+.fx-rack-mod-gear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink-dim);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.fx-rack-mod-gear:hover,
+.fx-rack-mod-gear:focus-visible {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  outline: none;
+}
+
+[data-theme="light"] .shell .fx-rack .fx-rack-mod-cell:has(.mod-key.on) .fx-rack-mod-gear {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+[data-theme="light"] .shell .fx-rack .fx-rack-mod-cell:has(.mod-key.on) .fx-rack-mod-gear:hover,
+[data-theme="light"] .shell .fx-rack .fx-rack-mod-cell:has(.mod-key.on) .fx-rack-mod-gear:focus-visible {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+}

@@ -1,0 +1,118 @@
+@layer components {
+.hardware-knob {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+  --knob-accent: var(--ink);
+  --knob-size: 74px;
+  --knob-cap-size: 54px;
+  --knob-arc-inset: 5px;
+}
+
+.hardware-knob[data-tone='blue'] { --knob-accent: #3c82ae; }
+.hardware-knob[data-tone='orange'] { --knob-accent: #c5622f; }
+.hardware-knob[data-tone='green'] { --knob-accent: #37865d; }
+
+[data-theme='dark'] .hardware-knob[data-tone='blue'] { --knob-accent: #80badc; }
+[data-theme='dark'] .hardware-knob[data-tone='orange'] { --knob-accent: #eda171; }
+[data-theme='dark'] .hardware-knob[data-tone='green'] { --knob-accent: #7cbe98; }
+
+.knob-dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--knob-size);
+  aspect-ratio: 1;
+}
+
+.knob-dial::before,
+.knob-dial::after {
+  position: absolute;
+  content: '';
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.knob-dial::before {
+  inset: 0;
+  background: repeating-conic-gradient(from -135deg, var(--border-strong) 0deg 1.5deg, transparent 1.5deg 30deg);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)),
+    conic-gradient(from -135deg, #000 271deg, transparent 271deg);
+  mask-composite: intersect;
+}
+
+.knob-dial::after {
+  inset: var(--knob-arc-inset);
+  background: conic-gradient(from -135deg,
+    var(--knob-accent) calc(var(--angle) + 135deg),
+    var(--border-hair) 0deg 270deg,
+    transparent 270deg);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+}
+
+.knob-grip {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--knob-cap-size);
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 50%;
+  background: var(--keycap-bg);
+  box-shadow: 0 3px 4px -2px rgb(0 0 0 / 45%);
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.knob-grip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--knob-accent), var(--knob-accent)) center 13% / 2px 25% no-repeat;
+  transform: rotate(var(--angle));
+  pointer-events: none;
+}
+
+.knob-value {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  gap: 3px;
+  border: 1px solid var(--case-edge);
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 1px 3px var(--shadow), 0 1px 0 var(--highlight);
+  color: inherit;
+  font: var(--type-label) var(--font-mono);
+}
+
+.knob-value input {
+  width: 45px;
+  height: 23px;
+  font: inherit;
+  text-align: right;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+
+.hardware-knob-compact {
+  --knob-size: 32px;
+  --knob-cap-size: 21px;
+  --knob-arc-inset: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hardware-knob-compact .knob-value input {
+  width: 34px;
+  height: 18px;
+  appearance: textfield;
+}
+
+.hardware-knob-compact input::-webkit-inner-spin-button,
+.hardware-knob-compact input::-webkit-outer-spin-button { appearance: none; }
+}

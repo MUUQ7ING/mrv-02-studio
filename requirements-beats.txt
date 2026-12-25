@@ -1,0 +1,22 @@
+# Optional neural beat & chorus analysis environment (Python 3.10–3.12 recommended)
+# Install with:
+#   python3.12 -m venv .venv-beats
+#   .venv-beats/bin/pip install -r requirements-beats.txt
+#
+# When `.venv-beats` is not present, backend/beatmap.py automatically falls back
+# to the built-in pure-NumPy analyzer with zero extra dependencies.
+
+torch>=2.3
+torchaudio>=2.3
+soxr
+einops
+rotary-embedding-torch
+tqdm
+soundfile
+https://github.com/CPJKU/beat_this/archive/main.zip
+
+# Lightweight chorus detection (0 MB weights)
+pychorus
+
+# Multiscale DTW MV-to-studio audio/lyrics synchronization (0 MB weights)
+synctoolbox

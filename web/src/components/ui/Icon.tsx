@@ -1,0 +1,68 @@
+import {
+  AlignLeft, AlignRight, ArrowLeftRight, Blend, Check, Clock, Compass, Crosshair, Download, ExternalLink,
+  FileText, FolderOpen, Globe, Grid2X2, Image, Keyboard, Layers, Link, Link2, List, ListVideo,
+  Magnet, Maximize, Minimize, MonitorPlay, Moon, Music, PanelTop, Pause, Play, Plus,
+  Repeat, RotateCcw, RotateCw, Save, ScanLine, Search, SlidersHorizontal, Sparkles,
+  Square, Stamp, StepBack, StepForward, Sun, Trash2, Unlink, Upload, X,
+  ZoomIn, ZoomOut,
+} from 'lucide-react';
+
+const icons = {
+  align: ScanLine,
+  'align-left': AlignLeft,
+  'align-right': AlignRight,
+  'arrow-left-right': ArrowLeftRight,
+  blend: Blend,
+  check: Check,
+  clock: Clock,
+  close: X,
+  compass: Compass,
+  crosshair: Crosshair,
+  download: Download,
+  external: ExternalLink,
+  'exit-fullscreen': Minimize,
+  'file-text': FileText,
+  folder: FolderOpen,
+  fullscreen: Maximize,
+  globe: Globe,
+  grid: Grid2X2,
+  image: Image,
+  'jump-in': StepBack,
+  'jump-out': StepForward,
+  layout: PanelTop,
+  layers: Layers,
+  keyboard: Keyboard,
+  link: Link,
+  bind: Link2,
+  unlink: Unlink,
+  list: List,
+  magnet: Magnet,
+  music: Music,
+  'video-candidates': ListVideo,
+  'main-video': MonitorPlay,
+  moon: Moon,
+  pause: Pause,
+  play: Play,
+  plus: Plus,
+  reset: RotateCcw,
+  reload: RotateCw,
+  repeat: Repeat,
+  save: Save,
+  search: Search,
+  sliders: SlidersHorizontal,
+  sparkles: Sparkles,
+  stamp: Stamp,
+  stop: Square,
+  sun: Sun,
+  trash: Trash2,
+  upload: Upload,
+  'zoom-in': ZoomIn,
+  'zoom-out': ZoomOut,
+};
+
+export type IconName = keyof typeof icons;
+
+export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
+  const Glyph = icons[name];
+  return <Glyph size={size} strokeWidth={2} aria-hidden="true" />;
+}

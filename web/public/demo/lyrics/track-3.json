@@ -1,0 +1,223 @@
+{
+  "title": "Midnight Telemetry",
+  "artist": "MRV Synth Lab",
+  "has_translation": true,
+  "has_word_timing": true,
+  "lines": [
+    {
+      "time": 0.5,
+      "end": 3.6,
+      "orig": "One twenty eight beats per minute locked",
+      "trans": "一百二十八拍速精准锁定全场",
+      "words": [
+        {
+          "start": 0.5,
+          "end": 0.943,
+          "text": "One "
+        },
+        {
+          "start": 0.943,
+          "end": 1.386,
+          "text": "twenty "
+        },
+        {
+          "start": 1.386,
+          "end": 1.829,
+          "text": "eight "
+        },
+        {
+          "start": 1.829,
+          "end": 2.271,
+          "text": "beats "
+        },
+        {
+          "start": 2.271,
+          "end": 2.714,
+          "text": "per "
+        },
+        {
+          "start": 2.714,
+          "end": 3.157,
+          "text": "minute "
+        },
+        {
+          "start": 3.157,
+          "end": 3.6,
+          "text": "locked"
+        }
+      ]
+    },
+    {
+      "time": 3.8,
+      "end": 7.4,
+      "orig": "Filter sweep opens across the cyan skyline",
+      "trans": "对数扫频划开青蓝色天际线",
+      "words": [
+        {
+          "start": 3.8,
+          "end": 4.314,
+          "text": "Filter "
+        },
+        {
+          "start": 4.314,
+          "end": 4.829,
+          "text": "sweep "
+        },
+        {
+          "start": 4.829,
+          "end": 5.343,
+          "text": "opens "
+        },
+        {
+          "start": 5.343,
+          "end": 5.857,
+          "text": "across "
+        },
+        {
+          "start": 5.857,
+          "end": 6.371,
+          "text": "the "
+        },
+        {
+          "start": 6.371,
+          "end": 6.886,
+          "text": "cyan "
+        },
+        {
+          "start": 6.886,
+          "end": 7.4,
+          "text": "skyline"
+        }
+      ]
+    },
+    {
+      "time": 7.6,
+      "end": 11.2,
+      "orig": "Deterministic shaders pulse without a jitter",
+      "trans": "确定性视效严格随强拍脉动无抖动",
+      "words": [
+        {
+          "start": 7.6,
+          "end": 8.2,
+          "text": "Deterministic "
+        },
+        {
+          "start": 8.2,
+          "end": 8.8,
+          "text": "shaders "
+        },
+        {
+          "start": 8.8,
+          "end": 9.4,
+          "text": "pulse "
+        },
+        {
+          "start": 9.4,
+          "end": 10.0,
+          "text": "without "
+        },
+        {
+          "start": 10.0,
+          "end": 10.6,
+          "text": "a "
+        },
+        {
+          "start": 10.6,
+          "end": 11.2,
+          "text": "jitter"
+        }
+      ]
+    },
+    {
+      "time": 11.4,
+      "end": 15.0,
+      "orig": "Validated by schema guards and QA frames",
+      "trans": "经契约门禁与逐帧审片双重验证",
+      "words": [
+        {
+          "start": 11.4,
+          "end": 11.914,
+          "text": "Validated "
+        },
+        {
+          "start": 11.914,
+          "end": 12.429,
+          "text": "by "
+        },
+        {
+          "start": 12.429,
+          "end": 12.943,
+          "text": "schema "
+        },
+        {
+          "start": 12.943,
+          "end": 13.457,
+          "text": "guards "
+        },
+        {
+          "start": 13.457,
+          "end": 13.971,
+          "text": "and "
+        },
+        {
+          "start": 13.971,
+          "end": 14.486,
+          "text": "QA "
+        },
+        {
+          "start": 14.486,
+          "end": 15.0,
+          "text": "frames"
+        }
+      ]
+    },
+    {
+      "time": 15.2,
+      "end": 19.2,
+      "orig": "Signal complete — ready for sixty FPS export",
+      "trans": "全链路校验完毕 随时输出六十帧成片",
+      "words": [
+        {
+          "start": 15.2,
+          "end": 15.7,
+          "text": "Signal "
+        },
+        {
+          "start": 15.7,
+          "end": 16.2,
+          "text": "complete "
+        },
+        {
+          "start": 16.2,
+          "end": 16.7,
+          "text": "— "
+        },
+        {
+          "start": 16.7,
+          "end": 17.2,
+          "text": "ready "
+        },
+        {
+          "start": 17.2,
+          "end": 17.7,
+          "text": "for "
+        },
+        {
+          "start": 17.7,
+          "end": 18.2,
+          "text": "sixty "
+        },
+        {
+          "start": 18.2,
+          "end": 18.7,
+          "text": "FPS "
+        },
+        {
+          "start": 18.7,
+          "end": 19.2,
+          "text": "export"
+        }
+      ]
+    }
+  ]
+}

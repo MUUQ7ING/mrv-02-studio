@@ -1,0 +1,124 @@
+{
+  "output_sequence_name": "MRV-02 Telemetry Showcase (CC0)",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "fps": 60,
+  "intro": {
+    "enabled": false,
+    "text": "MRV-02 Studio — Deterministic AI-Assisted Music Video Showcase\n3 original CC0 synth tracks aligned by BPM, Camelot key, and beat-locked transitions.",
+    "auto_duration": true,
+    "duration": 6.0,
+    "bg_mode": "blur_first_song",
+    "bg_image": ""
+  },
+  "transition": {
+    "video_style": "blur_slide",
+    "video_duration": 0.6,
+    "audio_duration": 1.0,
+    "video_beats": 1.0,
+    "audio_beats": 2.0,
+    "bass_swap": false,
+    "audio_style": "bass_swap",
+    "sfx": "none"
+  },
+  "songs": [
+    {
+      "song_id": "demo-signal-horizon",
+      "title": "Signal Horizon",
+      "artist": "MRV Synth Lab",
+      "album": "Telemetry Vol. 1 (CC0)",
+      "media_source": "local",
+      "start": "0:04.0",
+      "end": "0:16.0",
+      "file_path": "",
+      "audio_path": "",
+      "cover_path": "",
+      "reason": "120 BPM 8B 开场合成器琶音，第 3 小节强拍推入饱满低频。\nWarm 120 BPM 8B synthwave opener locking downbeats on bar 3.",
+      "reason_mode": "auto",
+      "reason_timings": [],
+      "transition_style": "inherit",
+      "audio_transition": "inherit",
+      "visual_effect": "lyric_stage",
+      "visual_modifiers": [
+        "beat_pulse",
+        "background_particles"
+      ],
+      "lyrics_enabled": true,
+      "lyrics_offset": 0.0,
+      "bpm": 120.0,
+      "beat_shift": 0.0,
+      "palette": {
+        "bg": "#0b1020",
+        "primary": "#1c2b4a",
+        "accent": "#ff5e2b"
+      },
+      "shadow_boost": "auto"
+    },
+    {
+      "song_id": "demo-amber-transit",
+      "title": "Amber Transit",
+      "artist": "MRV Synth Lab",
+      "album": "Telemetry Vol. 1 (CC0)",
+      "media_source": "local",
+      "start": "0:03.9",
+      "end": "0:15.5",
+      "file_path": "",
+      "audio_path": "",
+      "cover_path": "",
+      "reason": "124 BPM 8B 同调无缝承接，160Hz 低频互换保持能量连贯。\nHarmonic 8B lift at 124 BPM with 160 Hz bass-swap continuity.",
+      "reason_mode": "auto",
+      "reason_timings": [],
+      "transition_style": "blur_slide",
+      "audio_transition": "bass_swap",
+      "visual_effect": "cover",
+      "visual_modifiers": [
+        "beat_pulse",
+        "waveform_aura"
+      ],
+      "lyrics_enabled": true,
+      "lyrics_offset": 0.0,
+      "bpm": 124.0,
+      "beat_shift": 0.0,
+      "palette": {
+        "bg": "#191210",
+        "primary": "#3d241b",
+        "accent": "#f59e0b"
+      },
+      "shadow_boost": "auto"
+    },
+    {
+      "song_id": "demo-midnight-telemetry",
+      "title": "Midnight Telemetry",
+      "artist": "MRV Synth Lab",
+      "album": "Telemetry Vol. 1 (CC0)",
+      "media_source": "local",
+      "start": "0:03.75",
+      "end": "0:15.0",
+      "file_path": "",
+      "audio_path": "",
+      "cover_path": "",
+      "reason": "128 BPM 9B 顺时针和声推进收尾，频谱地形与对数扫频完成三曲能量爬坡。\n128 BPM 9B (+1 Camelot) finale pairing SVF filter sweep with spectrum terrain.",
+      "reason_mode": "auto",
+      "reason_timings": [],
+      "transition_style": "light_leak",
+      "audio_transition": "filter_sweep",
+      "visual_effect": "cover",
+      "visual_modifiers": [
+        "beat_pulse",
+        "spectrum_terrain"
+      ],
+      "lyrics_enabled": true,
+      "lyrics_offset": 0.0,
+      "bpm": 128.0,
+      "beat_shift": 0.0,
+      "palette": {
+        "bg": "#091418",
+        "primary": "#132c36",
+        "accent": "#38bdf8"
+      },
+      "shadow_boost": "auto"
+    }
+  ]
+}

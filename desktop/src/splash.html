@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>MRV-02 Studio</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #151618;
+      --panel: #1f2125;
+      --border: #32363d;
+      --text: #eceef2;
+      --muted: #8f96a2;
+      --accent: #e05324;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      height: 100vh;
+      background: radial-gradient(circle at 50% 24%, #24272d 0%, var(--bg) 72%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-app-region: drag;
+    }
+    .chassis {
+      width: 520px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      -webkit-app-region: no-drag;
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .brand {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+    }
+    .led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulse 1.1s infinite ease-in-out;
+    }
+    .led.error {
+      background: #ff3b30;
+      box-shadow: 0 0 10px #ff3b30;
+      animation: none;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.32; }
+    }
+    .oled {
+      background: #0c0d10;
+      border: 1px solid #292c32;
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.65;
+      color: #d2d8e2;
+      min-height: 112px;
+      max-height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .bar-track {
+      margin-top: 14px;
+      height: 5px;
+      background: #111215;
+      border-radius: 3px;
+      overflow: hidden;
+      border: 1px solid #2a2d33;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 18%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+    .meta {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .actions {
+      margin-top: 16px;
+      display: none;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+    .actions.visible { display: flex; }
+    button {
+      background: #2b2e34;
+      color: var(--text);
+      border: 1px solid #3f444c;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button:hover { filter: brightness(1.08); }
+  </style>
+</head>
+<body>
+  <div class="chassis">
+    <div class="head">
+      <span class="brand">MRV-02 WORKSTATION · CHROMIUM ENGINE</span>
+      <span id="led" class="led"></span>
+    </div>
+    <div id="oled" class="oled">BOOTING LOCAL STUDIO ENGINE...</div>
+    <div class="bar-track"><div id="bar" class="bar-fill"></div></div>
+    <div class="meta">
+      <span id="stage">正在检测本地运行环境…</span>
+      <span id="pct">15%</span>
+    </div>
+    <div id="actions" class="actions">
+      <button type="button" id="switchBtn">切换工作区文件夹</button>
+      <button type="button" class="primary" id="retryBtn">重试启动</button>
+    </div>
+  </div>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get('error');
+    const ws = params.get('workspace');
+    const oled = document.getElementById('oled');
+    const bar = document.getElementById('bar');
+    const stageEl = document.getElementById('stage');
+    const pctEl = document.getElementById('pct');
+    const led = document.getElementById('led');
+    const actions = document.getElementById('actions');
+
+    if (ws) oled.textContent = 'MRV-02 STUDIO ENGINE\n工作区: ' + ws;
+    if (err) {
+      led.classList.add('error');
+      oled.textContent = '启动失败:\n' + err;
+      stageEl.textContent = '需要处理环境问题';
+      actions.classList.add('visible');
+    }
+
+    if (window.mrvDesktop && window.mrvDesktop.onBootProgress) {
+      window.mrvDesktop.onBootProgress((p) => {
+        if (typeof p.percent === 'number') {
+          const v = Math.max(5, Math.min(100, Math.round(p.percent)));
+          bar.style.width = v + '%';
+          pctEl.textContent = v + '%';
+        }
+        if (p.stage) stageEl.textContent = p.stage;
+        if (p.log) {
+          oled.textContent += '\n' + p.log;
+          oled.scrollTop = oled.scrollHeight;
+        }
+      });
+    }
+
+    document.getElementById('retryBtn').addEventListener('click', () => {
+      if (window.mrvDesktop) window.mrvDesktop.retryBoot();
+    });
+    document.getElementById('switchBtn').addEventListener('click', () => {
+      if (window.mrvDesktop) window.mrvDesktop.switchWorkspace();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,258 @@
+@layer theme {
+[data-theme="light"] {
+  --lx: 1;
+  --ly: 1;
+  --light-angle: atan2(var(--lx), calc(-1 * var(--ly)));
+  --light-x: calc(50% - var(--lx) * 20%);
+  --light-y: calc(50% - var(--ly) * 20%);
+
+  --light-white: #fff;
+  --light-black: #000;
+  --light-case-hi: rgb(255 255 255 / 86%);
+  --light-case-lo: rgb(27 26 24 / 16%);
+  --light-case-wash-hi: rgb(255 255 255 / 34%);
+  --light-case-wash-lo: rgb(27 26 24 / 5%);
+  --light-floor-soft: rgb(0 0 0 / 50%);
+  --light-floor-contact: rgb(0 0 0 / 18%);
+  --light-seam-hi: rgb(255 255 255 / 72%);
+  --light-seam-lo: rgb(27 26 24 / 12%);
+  --light-rack-well: rgb(27 26 24 / 11%);
+  --light-key-hi: rgb(255 255 255 / 94%);
+  --light-key-lo: rgb(27 26 24 / 10%);
+  --light-key-contact: #c6c2b8;
+  --light-key-soft: rgb(27 26 24 / 16%);
+  --light-key-press: rgb(27 26 24 / 20%);
+  --light-ink-hi: rgb(255 255 255 / 18%);
+  --light-ink-lo: rgb(0 0 0 / 48%);
+  --light-ink-contact: #14171f;
+  --light-ink-soft: rgb(15 16 20 / 26%);
+  --light-well-lo: rgb(27 26 24 / 16%);
+  --light-well-hi: rgb(255 255 255 / 72%);
+  --light-pointer-shadow: rgb(0 0 0 / 26%);
+  --light-charcoal: #222633;
+  --light-field-face: #f5f4ef;
+  --light-field-border: color-mix(in srgb, var(--text-label) 22%, var(--light-field-face));
+
+  --light-case-rim:
+    inset calc(var(--lx) * 1px) calc(var(--ly) * 1px) 0 var(--light-case-hi),
+    inset calc(var(--lx) * -1px) calc(var(--ly) * -1px) 0 var(--light-case-lo);
+  --light-floor:
+    calc(var(--lx) * 1px) calc(var(--ly) * 2px) 1px var(--light-floor-contact),
+    calc(var(--lx) * 10px) calc(var(--ly) * 14px) 22px -6px var(--light-floor-soft);
+  --light-seam: inset calc(var(--lx) * 1px) calc(var(--ly) * 1px) 0 var(--light-seam-hi);
+  --light-key-rim:
+    inset calc(var(--lx) * 1px) calc(var(--ly) * 1px) 0 var(--light-key-hi),
+    inset calc(var(--lx) * -1px) calc(var(--ly) * -1px) 0 var(--light-key-lo);
+  --light-key-drop:
+    0 calc(var(--ly) * 2px) 0 var(--light-key-contact),
+    calc(var(--lx) * 2px) calc(var(--ly) * 3px) 5px -2px var(--light-key-soft);
+  --light-ink-shadow:
+    inset calc(var(--lx) * 1px) calc(var(--ly) * 1px) 0 var(--light-ink-hi),
+    inset calc(var(--lx) * -1px) calc(var(--ly) * -1px) 0 var(--light-ink-lo),
+    0 calc(var(--ly) * 2px) 0 var(--light-ink-contact),
+    calc(var(--lx) * 2px) calc(var(--ly) * 3px) 5px -2px var(--light-ink-soft);
+  --light-key-travel: translate(calc(var(--lx) * 1px), calc(var(--ly) * 1px));
+  --light-pressed: inset calc(var(--lx) * 1px) calc(var(--ly) * 1px) 2px var(--light-key-press);
+  --light-recess:
+    inset calc(var(--lx) * 2px) calc(var(--ly) * 2px) 3px var(--light-well-lo),
+    inset calc(var(--lx) * -1px) calc(var(--ly) * -1px) 0 var(--light-well-hi);
+}
+
+[data-theme="light"] .shell,
+[data-theme="light"] .fx-companion {
+  --light-keycap-wash: linear-gradient(var(--light-angle),
+    oklab(from var(--keycap-bg) calc(l + 0.03) a b),
+    oklab(from var(--keycap-bg) calc(l - 0.03) a b));
+  --flat-key-shadow: var(--light-key-rim), var(--light-key-drop);
+  --flat-key-shadow-sm: var(--flat-key-shadow);
+  --flat-key-shadow-press: var(--light-pressed);
+  --flat-key-shadow-dark: var(--light-ink-shadow);
+  --flat-key-shadow-dark-press: var(--light-pressed);
+  --flat-key-shadow-accent: var(--light-ink-shadow);
+  --flat-key-shadow-accent-press: var(--light-pressed);
+  --light-wash: linear-gradient(var(--light-angle), var(--light-case-wash-hi), transparent 45%, var(--light-case-wash-lo));
+  background-image: var(--light-wash), var(--grain);
+  background-size: auto, var(--grain-size) var(--grain-size);
+  box-shadow: var(--light-case-rim), var(--light-floor);
+}
+
+[data-theme="light"] .shell :is(.deck-bar, .side-stack, .full-inspector),
+[data-theme="light"] .shell :is(.source-panels, .stage-layout, .side-stack) .panel-head,
+[data-theme="light"] .shell .stage-layout .fx-bank .fx-block {
+  border-color: var(--light-seam-lo);
+  box-shadow: var(--light-seam);
+}
+
+[data-theme="light"] .shell :is(.topbar, .rack-header, .rack-footer) {
+  border-color: var(--light-seam-lo);
+  box-shadow: none;
+}
+
+[data-theme="light"] .shell .fx-bank :is(.fx-block, .fx-select-field).active > .fx-block-head > .te-tag {
+  background-image: var(--control-grain);
+  background-size: var(--control-grain-size) var(--control-grain-size);
+  box-shadow: var(--light-recess);
+}
+
+[data-theme="light"] .shell .rack-header {
+  background-image: linear-gradient(var(--light-seam-hi), var(--light-seam-hi));
+  background-size: 100% 1px;
+  background-position: center calc(50% + var(--ly) * 50%);
+  background-repeat: no-repeat;
+}
+
+[data-theme="light"] .shell .rack-list {
+  background-image: linear-gradient(atan2(0, calc(-1 * var(--ly))), var(--light-rack-well), transparent 4px);
+  box-shadow: none;
+}
+
+[data-theme="light"] .shell :is(.te-btn, .andeus-key):not(.rack-item, .te-btn-ghost, .clip-pill),
+[data-theme="light"] .shell .clip-pill.andeus-key:not(.active) {
+  --light-cap-wash: var(--light-keycap-wash);
+  --surface-raised: var(--control-grain) center / var(--control-grain-size) var(--control-grain-size), var(--light-cap-wash);
+  --surface-paper: var(--surface-raised);
+  --platinum-200: var(--surface-raised);
+  background-image: var(--control-grain), var(--light-cap-wash);
+  background-size: var(--control-grain-size) var(--control-grain-size), auto;
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out, background-color 80ms ease-out;
+}
+
+[data-theme="light"] .shell :is(.te-btn-dark, .te-btn-accent, .clip-pill.active),
+[data-theme="light"] .shell .rack .rack-item.andeus-key:is(.active, [aria-pressed="true"]),
+[data-theme="light"] .shell .andeus-tabs [role="tab"][aria-selected="true"],
+[data-theme="light"] .shell :is(.tab-btn.active, .seg-btn.active) {
+  --light-cap: var(--light-ink-cap, var(--light-charcoal));
+  --light-cap-wash: linear-gradient(var(--light-angle),
+    oklab(from var(--light-cap) calc(l + 0.06) a b),
+    oklab(from var(--light-cap) calc(l - 0.04) a b));
+  --light-ink-surface: var(--ink-grain) center / var(--control-grain-size) var(--control-grain-size), var(--light-cap-wash) var(--light-cap);
+  --surface-raised: var(--light-ink-surface);
+  --surface-paper: var(--light-ink-surface);
+  --platinum-200: var(--light-ink-surface);
+  --platinum-300: var(--light-ink-surface);
+  --platinum-900: var(--light-ink-surface);
+  --platinum-800: var(--light-ink-surface);
+  --shadow-control: var(--light-ink-shadow);
+  --shadow-control-press: var(--light-pressed);
+  --andeus-shadow: var(--light-ink-shadow);
+  background-color: var(--light-cap);
+  background-image: var(--ink-grain), var(--light-cap-wash);
+  background-size: var(--control-grain-size) var(--control-grain-size), auto;
+  box-shadow: var(--light-ink-shadow);
+}
+
+[data-theme="light"] .shell .mod-key.on {
+  --surface-raised: var(--control-grain) center / var(--control-grain-size) var(--control-grain-size), var(--light-cap-wash);
+  --surface-paper: var(--surface-raised);
+  --platinum-200: var(--surface-raised);
+  --shadow-control: var(--light-pressed);
+  --shadow-control-press: var(--light-pressed);
+  background-image: var(--control-grain), var(--light-cap-wash);
+  box-shadow: var(--light-pressed);
+}
+
+[data-theme="light"] .shell .te-btn-accent {
+  --light-ink-cap: var(--signal-export);
+  --signal-orange: var(--light-ink-surface);
+  --signal-orange-press: var(--light-ink-surface);
+}
+
+[data-theme="light"] .shell .clip-pill.andeus-key.active {
+  --light-ink-cap: var(--light-charcoal);
+  background-color: var(--light-charcoal);
+  background-image: var(--ink-grain), var(--light-cap-wash);
+  box-shadow: var(--light-ink-shadow);
+}
+
+[data-theme="light"] .shell .clip-pill.andeus-key:not(.active) {
+  --shadow-control: var(--light-key-rim), var(--light-key-drop);
+  box-shadow: var(--light-key-rim), var(--light-key-drop);
+}
+
+[data-theme="light"] .shell :is(.te-btn, .andeus-key):not(.rack-item, .te-btn-ghost):not(:disabled):active {
+  --shadow-control: var(--light-pressed);
+  --shadow-control-press: var(--light-pressed);
+  box-shadow: var(--light-pressed);
+  transform: var(--light-key-travel) !important;
+}
+
+[data-theme="light"] .shell :is(.te-input, .te-select, .te-textarea, .knob-value) {
+  --field-face: var(--light-field-face);
+  background-color: var(--field-face);
+  background-image: var(--grain);
+  background-size: var(--grain-size) var(--grain-size);
+  border-color: var(--light-field-border);
+  box-shadow: var(--light-recess);
+}
+
+[data-theme="light"] .shell .reason-textarea { --field-face: var(--matte-panel-face); }
+
+[data-theme="light"] .shell :is(.te-input, .te-select, .te-textarea):focus,
+[data-theme="light"] .shell .knob-value:focus-within {
+  background-color: var(--field-face);
+  border-color: var(--ink-dim);
+  box-shadow: var(--light-recess);
+}
+
+[data-theme="light"] .shell :is(.scrubber-track, .screen-bezel, .te-switch, .fx-encoder-readout, .asset-diagnostics .telemetry-row, .stage-focus-foot) {
+  box-shadow: var(--light-recess);
+}
+
+[data-theme="light"] .shell .switch-thumb {
+  box-shadow: var(--light-key-rim), var(--light-key-drop);
+}
+
+[data-theme="light"] .shell .sequence-tape-hint {
+  box-shadow: var(--light-key-rim), var(--light-key-drop);
+}
+
+[data-theme="light"] .shell :is(.scrubber-handle, .sequence-trim-handle) {
+  box-shadow: none;
+}
+
+[data-theme="light"] .shell .asset-diagnostics > summary:active {
+  box-shadow: var(--light-pressed);
+  transform: var(--light-key-travel);
+}
+}
+
+[data-theme="light"] .fx-companion {
+  background-image: var(--light-wash), var(--grain);
+  background-size: auto, var(--grain-size) var(--grain-size);
+  box-shadow: var(--light-case-rim), var(--light-floor);
+}
+
+[data-theme="light"] .shell .knob-value {
+  --field-face: var(--light-field-face);
+  background-color: var(--field-face);
+  background-image: var(--grain);
+  background-size: var(--grain-size) var(--grain-size);
+  border-color: var(--light-field-border);
+  box-shadow: var(--light-recess);
+}
+
+[data-theme="light"] .shell .knob-value:focus-within {
+  background-color: var(--field-face);
+  border-color: var(--ink-dim);
+  box-shadow: var(--light-recess);
+}
+
+[data-theme="light"] .shell .knob-grip {
+  background-image: var(--control-grain),
+    radial-gradient(circle at var(--light-x) var(--light-y),
+      color-mix(in srgb, var(--keycap-bg), var(--light-white) 8%),
+      var(--keycap-bg) 55%,
+      color-mix(in srgb, var(--keycap-bg), var(--light-black) 6%));
+  background-size: var(--control-grain-size) var(--control-grain-size), auto;
+  box-shadow: var(--light-key-rim), var(--light-key-drop);
+}
+
+[data-theme="light"] .shell .knob-grip::after {
+  --pointer-light-x: calc((var(--lx) * cos(var(--angle))) + (var(--ly) * sin(var(--angle))));
+  --pointer-light-y: calc((var(--ly) * cos(var(--angle))) - (var(--lx) * sin(var(--angle))));
+  background-image: linear-gradient(var(--knob-accent), var(--knob-accent)),
+    linear-gradient(var(--light-pointer-shadow), var(--light-pointer-shadow));
+  background-position: center 13%, calc(50% + var(--pointer-light-x) * 1px) calc(13% + var(--pointer-light-y) * 1px);
+  background-size: 2px 25%;
+  background-repeat: no-repeat;
+}

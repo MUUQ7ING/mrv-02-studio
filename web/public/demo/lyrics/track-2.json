@@ -1,0 +1,218 @@
+{
+  "title": "Amber Transit",
+  "artist": "MRV Synth Lab",
+  "has_translation": true,
+  "has_word_timing": true,
+  "lines": [
+    {
+      "time": 0.5,
+      "end": 3.8,
+      "orig": "Shifting from minor dusk to amber light",
+      "trans": "由小调微光过渡至琥珀大调色彩",
+      "words": [
+        {
+          "start": 0.5,
+          "end": 0.971,
+          "text": "Shifting "
+        },
+        {
+          "start": 0.971,
+          "end": 1.443,
+          "text": "from "
+        },
+        {
+          "start": 1.443,
+          "end": 1.914,
+          "text": "minor "
+        },
+        {
+          "start": 1.914,
+          "end": 2.386,
+          "text": "dusk "
+        },
+        {
+          "start": 2.386,
+          "end": 2.857,
+          "text": "to "
+        },
+        {
+          "start": 2.857,
+          "end": 3.329,
+          "text": "amber "
+        },
+        {
+          "start": 3.329,
+          "end": 3.8,
+          "text": "light"
+        }
+      ]
+    },
+    {
+      "time": 4.0,
+      "end": 7.6,
+      "orig": "Bass frequencies swap cleanly at one sixty hertz",
+      "trans": "一百六十赫兹低频互换干脆无混浊",
+      "words": [
+        {
+          "start": 4.0,
+          "end": 4.45,
+          "text": "Bass "
+        },
+        {
+          "start": 4.45,
+          "end": 4.9,
+          "text": "frequencies "
+        },
+        {
+          "start": 4.9,
+          "end": 5.35,
+          "text": "swap "
+        },
+        {
+          "start": 5.35,
+          "end": 5.8,
+          "text": "cleanly "
+        },
+        {
+          "start": 5.8,
+          "end": 6.25,
+          "text": "at "
+        },
+        {
+          "start": 6.25,
+          "end": 6.7,
+          "text": "one "
+        },
+        {
+          "start": 6.7,
+          "end": 7.15,
+          "text": "sixty "
+        },
+        {
+          "start": 7.15,
+          "end": 7.6,
+          "text": "hertz"
+        }
+      ]
+    },
+    {
+      "time": 8.0,
+      "end": 11.6,
+      "orig": "Camelot eight B holds steady in phase",
+      "trans": "和声轮八 B 同调衔接平滑无违和",
+      "words": [
+        {
+          "start": 8.0,
+          "end": 8.514,
+          "text": "Camelot "
+        },
+        {
+          "start": 8.514,
+          "end": 9.029,
+          "text": "eight "
+        },
+        {
+          "start": 9.029,
+          "end": 9.543,
+          "text": "B "
+        },
+        {
+          "start": 9.543,
+          "end": 10.057,
+          "text": "holds "
+        },
+        {
+          "start": 10.057,
+          "end": 10.571,
+          "text": "steady "
+        },
+        {
+          "start": 10.571,
+          "end": 11.086,
+          "text": "in "
+        },
+        {
+          "start": 11.086,
+          "end": 11.6,
+          "text": "phase"
+        }
+      ]
+    },
+    {
+      "time": 12.0,
+      "end": 15.4,
+      "orig": "Waveform aura tracks real FFT energy",
+      "trans": "波形光环实时响应窗内频谱能量",
+      "words": [
+        {
+          "start": 12.0,
+          "end": 12.567,
+          "text": "Waveform "
+        },
+        {
+          "start": 12.567,
+          "end": 13.133,
+          "text": "aura "
+        },
+        {
+          "start": 13.133,
+          "end": 13.7,
+          "text": "tracks "
+        },
+        {
+          "start": 13.7,
+          "end": 14.267,
+          "text": "real "
+        },
+        {
+          "start": 14.267,
+          "end": 14.833,
+          "text": "FFT "
+        },
+        {
+          "start": 14.833,
+          "end": 15.4,
+          "text": "energy"
+        }
+      ]
+    },
+    {
+      "time": 15.6,
+      "end": 19.4,
+      "orig": "Building upward momentum into the finale",
+      "trans": "持续推升律动进入终章高潮",
+      "words": [
+        {
+          "start": 15.6,
+          "end": 16.233,
+          "text": "Building "
+        },
+        {
+          "start": 16.233,
+          "end": 16.867,
+          "text": "upward "
+        },
+        {
+          "start": 16.867,
+          "end": 17.5,
+          "text": "momentum "
+        },
+        {
+          "start": 17.5,
+          "end": 18.133,
+          "text": "into "
+        },
+        {
+          "start": 18.133,
+          "end": 18.767,
+          "text": "the "
+        },
+        {
+          "start": 18.767,
+          "end": 19.4,
+          "text": "finale"
+        }
+      ]
+    }
+  ]
+}

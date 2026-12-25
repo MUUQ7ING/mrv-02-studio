@@ -341,6 +341,9 @@ export default function TrackCompositionPreview({ full = false, inspectorTab = '
         compositionWidth={width}
         compositionHeight={height}
         fps={fps}
+        // Audio-only/cover stages + TransitionSeries premount + AudioTransitionLayer
+        // can briefly mount >5 Html5Audio tags simultaneously across song junctions.
+        numberOfSharedAudioTags={16}
         // Sequence seeks pause and resume playback. Keep the Web Audio clock
         // running so the media elements cannot get ahead while it restarts.
         _experimentalKeepAudioContextAlive={full}

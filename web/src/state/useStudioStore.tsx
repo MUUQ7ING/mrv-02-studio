@@ -1080,13 +1080,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     return ok;
   }, [loadLyrics, savePlaylist]);
 
+  const isSongMediaReady = useCallback(
+    (s: SongItem) => Boolean(s.has_file || s.has_normalized || (isPublicDemo && s.has_audio)),
+    [],
+  );
+
   const filteredSongs = useMemo(() => {
     const list = (playlist.songs || []).map((song, idx) => ({ song, idx }));
     if (rackFilter === 'missing') {
-      return list.filter(({ song }) => !song.has_file && !song.has_normalized);
+      return list.filter(({ song }) => !isSongMediaReady(song));
     }
     return list;
-  }, [playlist.songs, rackFilter]);
+  }, [isSongMediaReady, playlist.songs, rackFilter]);
 
   const activeSong = useMemo(() => {
     if (activeView !== 'song') return null;
@@ -1154,13 +1159,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   );
 
   const readyCount = useMemo(
-    () => (playlist.songs || []).filter((s) => s.has_file || s.has_normalized).length,
-    [playlist.songs],
+    () => (playlist.songs || []).filter(isSongMediaReady).length,
+    [isSongMediaReady, playlist.songs],
   );
 
   const missingCount = useMemo(
-    () => (playlist.songs || []).filter((s) => !s.has_file && !s.has_normalized).length,
-    [playlist.songs],
+    () => (playlist.songs || []).filter((s) => !isSongMediaReady(s)).length,
+    [isSongMediaReady, playlist.songs],
   );
 
   const introPageCount = useMemo(

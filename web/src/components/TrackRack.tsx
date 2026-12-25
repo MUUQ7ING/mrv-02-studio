@@ -1,5 +1,6 @@
 import { revealInScroller } from './workstation3d/coordinates';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { isPublicDemo } from '../api/publicDemo';
 import { useStudioStore } from '../state/useStudioStore';
 import { coverSrc, formatSongDuration } from '../utils/time';
 import { SafeImage } from './ui/SafeImage';
@@ -187,6 +188,7 @@ export function TrackRack({ followSelection = false }: { followSelection?: boole
           if (isDragOver) itemClasses.push('drag-over');
 
           const clipCount = Array.isArray(song.clips) ? song.clips.length : 0;
+          const demoAudioStage = isPublicDemo && !song.has_file && Boolean(song.has_audio);
 
           return (
             <TactileButton customLayout
@@ -238,11 +240,12 @@ export function TrackRack({ followSelection = false }: { followSelection?: boole
                     {clipCount > 1 ? <span className="clip-tag">×{clipCount}</span> : null}
                   </span>
                   <span className="led-group">
-                    <span className="led-cell" title="视频素材">
-                      <span className={song.has_file ? 'te-led green' : 'te-led off'} />V
+                    <span className="led-cell" title={demoAudioStage ? 'CC0 音频舞台已就绪' : '视频素材'}>
+                      <span className={song.has_file || demoAudioStage ? 'te-led green' : 'te-led off'} />
+                      {demoAudioStage ? 'A' : 'V'}
                     </span>
                     <span className="led-cell" title="-14 LUFS 响度标准化">
-                      <span className={song.has_normalized ? 'te-led green' : 'te-led off'} />N
+                      <span className={song.has_normalized || demoAudioStage ? 'te-led green' : 'te-led off'} />N
                     </span>
                     <span className="led-cell" title="双语歌词">
                       <span className={song.has_lyrics ? 'te-led green' : 'te-led off'} />L

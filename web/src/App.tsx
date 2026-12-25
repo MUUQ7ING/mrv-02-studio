@@ -5,7 +5,7 @@ import { isPublicDemo } from './api/publicDemo';
 import { BatchTools } from './components/BatchDrawer';
 import { ConsoleDrawer, ConsoleToggle } from './components/ConsoleDrawer';
 import { DemoSceneBar } from './components/DemoSceneBar';
-import { DemoTraceDrawer } from './components/DemoTraceDrawer';
+import { DirectorTraceDrawer, type DirectorDrawerTab } from './components/DirectorTraceDrawer';
 import { WorkbenchProject } from './components/ProjectSelector';
 import { WorkbenchBackdrop } from './components/WorkbenchBackdrop';
 import { WorkstationResize } from './components/WorkstationResize';
@@ -149,8 +149,8 @@ function StudioShell({ shellRef, projected, view, desktop, viewError, onToggleVi
     showBiliModal,
     showAgentModal,
   } = useStudioStore();
-  const [showDemoTrace, setShowDemoTrace] = useState(false);
-  const [demoTraceWorkflow, setDemoTraceWorkflow] = useState<'playlist_director' | 'contact_sheet_scout'>('playlist_director');
+  const [showDirectorDrawer, setShowDirectorDrawer] = useState(false);
+  const [directorWorkflow, setDirectorWorkflow] = useState<DirectorDrawerTab>('playlist_director');
 
   const historyState = useHistoryState();
   const fxDraftsRef = useRef(fxDrafts);
@@ -388,19 +388,19 @@ function StudioShell({ shellRef, projected, view, desktop, viewError, onToggleVi
   const [islandWidth, setIslandWidth] = useState<number | null>(null);
   const [islandHeight, setIslandHeight] = useState<number>(36);
   const [islandReady, setIslandReady] = useState(false);
-  const drawerOpen = showTools || showLogs || showDemoTrace;
+  const drawerOpen = showTools || showLogs || showDirectorDrawer;
 
   useEffect(() => {
-    if (!showDemoTrace) return;
+    if (!showDirectorDrawer) return;
     const onKeydown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowDemoTrace(false);
+      if (e.key === 'Escape') setShowDirectorDrawer(false);
     };
     window.addEventListener('keydown', onKeydown);
     return () => window.removeEventListener('keydown', onKeydown);
-  }, [showDemoTrace]);
+  }, [showDirectorDrawer]);
 
   useEffect(() => {
-    if (showTools || showLogs) setShowDemoTrace(false);
+    if (showTools || showLogs) setShowDirectorDrawer(false);
   }, [showTools, showLogs]);
 
   // Retain toast content briefly during exit so it blurs & scales out smoothly as the island morphs back.
@@ -428,7 +428,7 @@ function StudioShell({ shellRef, projected, view, desktop, viewError, onToggleVi
       const barW = toast && !drawerOpen && toastEl
         ? Math.ceil(toastEl.scrollWidth + 24)
         : controlsW;
-      const drawerMinW = showDemoTrace ? 540 : showLogs ? 500 : showTools ? 480 : 0;
+      const drawerMinW = showDirectorDrawer ? 560 : showLogs ? 500 : showTools ? 480 : 0;
       const nextW = Math.min(maxW, Math.max(barW, drawerOpen ? drawerMinW : 0));
       setIslandWidth(prev => (prev === nextW ? prev : nextW));
 
@@ -466,7 +466,7 @@ function StudioShell({ shellRef, projected, view, desktop, viewError, onToggleVi
       mo?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [toast, renderedToast, drawerOpen, showTools, showLogs, showDemoTrace, view, desktop, viewError, hudPinned, companionPinned, islandReady]);
+  }, [toast, renderedToast, drawerOpen, showTools, showLogs, showDirectorDrawer, view, desktop, viewError, hudPinned, companionPinned, islandReady]);
 
   const activeToast = toast ?? renderedToast;
 
@@ -496,25 +496,25 @@ function StudioShell({ shellRef, projected, view, desktop, viewError, onToggleVi
           <WorkbenchProject />
           <div className="workbench-actions">
             <DemoSceneBar
-              traceOpen={showDemoTrace}
+              traceOpen={showDirectorDrawer}
               fullEdit={fullEdit}
               view={view}
               desktop={desktop}
               onOpenDirector={() => {
                 setShowTools(false);
                 setShowLogs(false);
-                setDemoTraceWorkflow('playlist_director');
-                setShowDemoTrace(prev => !prev);
+                setDirectorWorkflow('playlist_director');
+                setShowDirectorDrawer(prev => !prev);
               }}
               onOpenBeatSync={() => {
-                setShowDemoTrace(false);
+                setShowDirectorDrawer(false);
                 setShowTools(false);
                 setShowLogs(false);
                 if (view !== 'flat') onToggleView();
                 setFullEdit(true);
               }}
               onToggle3dOrFx={() => {
-                setShowDemoTrace(false);
+                setShowDirectorDrawer(false);
                 if (desktop) {
                   onToggleView();
                 } else {
@@ -522,7 +522,15 @@ function StudioShell({ shellRef, projected, view, desktop, viewError, onToggleVi
                 }
               }}
             />
-            <WorkbenchTasks />
+            <WorkbenchTasks
+              directorOpen={showDirectorDrawer}
+              onToggleDirector={() => {
+                setShowTools(false);
+                setShowLogs(false);
+                setDirectorWorkflow('playlist_director');
+                setShowDirectorDrawer(prev => !prev);
+              }}
+            />
             {viewError && <span className="workstation-view-status" role="status">3D 暂不可用，已返回二维。</span>}
             <div className="workbench-control-group workbench-island" role="group" aria-label="View">
               {view === 'flat' && (
@@ -605,11 +613,11 @@ function StudioShell({ shellRef, projected, view, desktop, viewError, onToggleVi
         )}
         </div>
         <div id="workbench-island-drawer-slot" ref={drawerSlotRef} className="island-drawer-slot" />
-        <DemoTraceDrawer
-          open={showDemoTrace}
-          workflow={demoTraceWorkflow}
-          onWorkflowChange={setDemoTraceWorkflow}
-          onClose={() => setShowDemoTrace(false)}
+        <DirectorTraceDrawer
+          open={showDirectorDrawer}
+          workflow={directorWorkflow}
+          onWorkflowChange={setDirectorWorkflow}
+          onClose={() => setShowDirectorDrawer(false)}
         />
       </section>
     </div>
@@ -772,12 +780,24 @@ function StudioShell({ shellRef, projected, view, desktop, viewError, onToggleVi
       fxOpen={companionPinned && !projected}
       onToggleHud={onToggleHud}
       onToggleFx={onToggleCompanion}
+      onOpenDirector={() => {
+        setShowTools(false);
+        setShowLogs(false);
+        setDirectorWorkflow('playlist_director');
+        setShowDirectorDrawer(true);
+      }}
     />
     </EditorSaveContext.Provider>
   );
 }
 
-function WorkbenchTasks() {
+function WorkbenchTasks({
+  directorOpen,
+  onToggleDirector,
+}: {
+  directorOpen: boolean;
+  onToggleDirector: () => void;
+}) {
   const status = useStudioStatus();
   const { setShowLogs, setShowTools } = useStudioStore();
   const active = status.is_rendering || status.is_downloading;
@@ -785,7 +805,23 @@ function WorkbenchTasks() {
 
   return (
     <div className="workbench-control-group workbench-island" role="group" aria-label="Tasks">
-      {!isPublicDemo && <BatchTools />}
+      {!isPublicDemo && (
+        <>
+          <button
+            type="button"
+            className="workbench-top-btn"
+            data-testid="director-drawer-toggle"
+            aria-pressed={directorOpen}
+            aria-label="打开 AI Director 智能编排与审批抽屉"
+            data-control-tooltip="打开 AI Director 智能编排、QA 核验与 HITL 审批抽屉"
+            onClick={onToggleDirector}
+          >
+            <span className="workbench-btn-led" aria-hidden="true" />
+            DIRECTOR
+          </button>
+          <BatchTools onOpenDirector={onToggleDirector} />
+        </>
+      )}
       <ConsoleToggle />
       <ConsoleDrawer />
       {active && (

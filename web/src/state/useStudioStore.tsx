@@ -522,7 +522,13 @@ export interface StudioStoreContextValue {
   logoutBili: () => Promise<void>;
   coverVideoStatus: CoverVideoStatus;
   renderCoverVideo: (idx: number, mode?: 'video' | 'audio') => Promise<void>;
-  applyPlaylistPatch: (changes: PlaylistChanges, successMessage?: string) => void;
+  getPlaylistRevision: () => string | undefined;
+  reloadPlaylist: () => Promise<void>;
+  applyPlaylistPatch: (
+    changes: PlaylistChanges,
+    successMessage?: string,
+    options?: { alreadySavedRevision?: string },
+  ) => void;
   showAgentModal: boolean;
   setShowAgentModal: (v: boolean) => void;
   agentCfg: AgentConfig;
@@ -636,6 +642,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playlistRef = useRef(playlist);
   const savedPlaylistRef = useRef<PlaylistConfig | null>(null);
+  const playlistRevisionRef = useRef<string | undefined>(undefined);
   const dirtyRef = useRef(dirty);
   const saveEpochRef = useRef(0);
   const wasBusyRef = useRef(false);
@@ -780,6 +787,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const preserveIndex = mode === 'preserve';
       try {
         const data = await fetchPlaylistApi();
+        const rev = (data as PlaylistConfig & { revision?: unknown }).revision;
+        playlistRevisionRef.current = typeof rev === 'string' && rev ? rev : undefined;
         savedPlaylistRef.current = sanitizePlaylistForSave(data);
         const prevIdx = activeIdxRef.current;
         let indexMap: Map<number, number> | null = null;
@@ -895,6 +904,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           changes: isPublicDemo ? undefined : diffPlaylist(saved, cleaned),
         });
         savedPlaylistRef.current = cleaned;
+        if (typeof res?.revision === 'string' && res.revision) {
+          playlistRevisionRef.current = res.revision;
+        }
         const deletedCount = Array.isArray(res?.deleted_files) ? res.deleted_files.length : 0;
         if (syncEpochAtStart > committedMediaSyncEpochRef.current) {
           committedMediaSyncEpochRef.current = syncEpochAtStart;
@@ -2814,8 +2826,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     [notify, notifyError, savePlaylist],
   );
 
+  const getPlaylistRevision = useCallback(() => playlistRevisionRef.current, []);
+
+  const reloadPlaylist = useCallback(async () => {
+    await fetchPlaylist('preserve');
+  }, [fetchPlaylist]);
+
   const applyPlaylistPatch = useCallback(
-    (changes: PlaylistChanges, successMessage?: string) => {
+    (
+      changes: PlaylistChanges,
+      successMessage?: string,
+      options?: { alreadySavedRevision?: string },
+    ) => {
       const current = playlistRef.current;
       const songsById = new Map((current.songs || []).map(song => [song.song_id ?? '', song]));
       const nextOrder = changes.order?.length
@@ -2837,9 +2859,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         ...(changes.fields as Partial<PlaylistConfig>),
         songs: nextSongs,
       };
-      commitPlaylist(nextPlaylist, true, true);
-      if (isPublicDemo) {
-        void savePlaylistApi(nextPlaylist).catch(() => {});
+      if (options?.alreadySavedRevision) {
+        playlistRevisionRef.current = options.alreadySavedRevision;
+        savedPlaylistRef.current = sanitizePlaylistForSave(nextPlaylist);
+        commitPlaylist(nextPlaylist, false, true);
+        setDirty(false);
+        setSaveState('saved');
+      } else {
+        commitPlaylist(nextPlaylist, true, true);
+        if (isPublicDemo) {
+          void savePlaylistApi(nextPlaylist).catch(() => {});
+        }
       }
       if (successMessage) {
         notify(successMessage, 'success', { showUndo: true });
@@ -2971,8 +3001,29 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const events = isPublicDemo ? null : new EventSource('/api/events');
     if (events) {
       events.onopen = () => { void syncPlaylist(); };
-      events.onmessage = event => applyStatus(JSON.parse(event.data));
-      events.addEventListener('playlist-changed', () => { void syncPlaylist(); });
+      events.onmessage = event => {
+        try {
+          applyStatus(JSON.parse(event.data));
+        } catch {
+          // ignore malformed status frame
+        }
+      };
+      const onPlaylistChanged = () => { void syncPlaylist(); };
+      events.addEventListener('playlist-changed', onPlaylistChanged);
+      events.addEventListener('playlist_changed', onPlaylistChanged);
+      const forwardJobEvent = (type: string) => (event: Event) => {
+        const msg = event as MessageEvent<string>;
+        let parsed: unknown = msg.data;
+        try {
+          parsed = JSON.parse(msg.data);
+        } catch {
+          // keep raw payload
+        }
+        window.dispatchEvent(new CustomEvent('mrv-job-event', { detail: { type, data: parsed } }));
+      };
+      for (const evtType of ['job_status', 'step_progress', 'approval_required', 'trace']) {
+        events.addEventListener(evtType, forwardJobEvent(evtType));
+      }
     }
     return () => {
       events?.close();
@@ -3146,6 +3197,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     logoutBili,
     coverVideoStatus,
     renderCoverVideo,
+    getPlaylistRevision,
+    reloadPlaylist,
     applyPlaylistPatch,
     showAgentModal,
     setShowAgentModal: updateShowAgentModal,
@@ -3291,6 +3344,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     logoutBili,
     coverVideoStatus,
     renderCoverVideo,
+    getPlaylistRevision,
+    reloadPlaylist,
     applyPlaylistPatch,
     showAgentModal,
     updateShowAgentModal,

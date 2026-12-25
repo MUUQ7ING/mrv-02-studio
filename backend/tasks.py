@@ -6,6 +6,10 @@ import threading
 import time
 from typing import Callable, Optional
 
+from backend.logging_setup import get_logger
+
+_LOGGER = get_logger("tasks")
+
 
 class TaskManager:
     def __init__(self, max_log_lines: int = 120) -> None:
@@ -57,7 +61,7 @@ class TaskManager:
 
     def log(self, msg: str) -> None:
         entry = f"[{time.strftime('%H:%M:%S')}] {msg}"
-        print(entry)
+        _LOGGER.info(msg)
         with self.lock:
             logs = self.state["logs"]
             logs.append(entry)

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { externalAdaptersEnabled, fetchYoutubeCookiesApi, importYoutubeCookiesApi } from '../api/client';
 import { useStudioStatus, useStudioStore } from '../state/useStudioStore';
 
-export function BatchTools() {
+export function BatchTools({ onOpenDirector }: { onOpenDirector?: () => void } = {}) {
   const { showTools, setShowTools, setShowLogs, biliUser, agentCfg } = useStudioStore();
   const ready = externalAdaptersEnabled ? biliUser.logged_in && agentCfg.configured : agentCfg.configured;
 
@@ -25,12 +25,12 @@ export function BatchTools() {
           setShowTools(prev => !prev);
         }}
       />
-      <BatchDrawer />
+      <BatchDrawer onOpenDirector={onOpenDirector} />
     </div>
   );
 }
 
-function BatchDrawer() {
+function BatchDrawer({ onOpenDirector }: { onOpenDirector?: () => void }) {
   const status = useStudioStatus();
   const {
     showTools,
@@ -176,6 +176,22 @@ function BatchDrawer() {
 
         <div className="tools-col">
           <div className="tools-section-label">BATCH PIPELINE</div>
+          {onOpenDirector ? (
+            <TactileButton
+              customLayout
+              type="button"
+              className="tools-item"
+              data-testid="batch-open-director-btn"
+              title="打开 AI Director：谐波排序 + 受限 DSL + QA 校验与人工确认"
+              onClick={() => {
+                setShowTools(false);
+                onOpenDirector();
+              }}
+            >
+              <span>AI Director 智能编导</span>
+              <span className="mono tools-tag">PLAN</span>
+            </TactileButton>
+          ) : null}
           <TactileButton
             customLayout
             type="button"

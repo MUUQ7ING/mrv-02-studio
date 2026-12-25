@@ -375,6 +375,77 @@ export async function publicDemoResponse(url: string, init?: RequestInit): Promi
     return Response.json(readDemoAgentConfig());
   }
 
+  if (path === '/api/director/plan' && method === 'POST') {
+    const trace = await fetchDemoJson<AiTraceSnapshot>('traces/director_replay.json');
+    return Response.json({
+      job_id: trace?.job_id ?? 'job_demo_director_01',
+      status: 'WAITING_APPROVAL',
+      project_id: 'demo',
+      kind: 'playlist_director',
+      message: '在线演示模式：已加载 AI Director 回放轨迹',
+    });
+  }
+
+  if (path === '/api/jobs' && method === 'GET') {
+    const trace = await fetchDemoJson<AiTraceSnapshot>('traces/director_replay.json');
+    return Response.json({
+      jobs: trace
+        ? [{
+            job_id: trace.job_id ?? 'job_demo_director_01',
+            project_id: 'demo',
+            kind: 'playlist_director',
+            status: 'WAITING_APPROVAL',
+            progress: 100,
+            approval_token: trace.approval_token ?? null,
+          }]
+        : [],
+    });
+  }
+
+  const jobTraceMatch = path.match(/^\/api\/jobs\/([^/]+)\/trace$/);
+  if (method === 'GET' && jobTraceMatch) {
+    const trace = await fetchDemoJson<AiTraceSnapshot>('traces/director_replay.json');
+    if (trace) return Response.json(hydrateTraceUrls(trace));
+  }
+
+  const jobActionMatch = path.match(/^\/api\/jobs\/([^/]+)\/(approve|reject|cancel|resume)$/);
+  if (method === 'POST' && jobActionMatch) {
+    const [, jobId, action] = jobActionMatch;
+    return Response.json({
+      status: action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : action,
+      job_id: jobId,
+      revision: `demo-${Date.now()}`,
+      mode: 'replay',
+    });
+  }
+
+  const jobSingleMatch = path.match(/^\/api\/jobs\/([^/]+)$/);
+  if (method === 'GET' && jobSingleMatch) {
+    const trace = await fetchDemoJson<AiTraceSnapshot>('traces/director_replay.json');
+    return Response.json({
+      job_id: jobSingleMatch[1],
+      project_id: 'demo',
+      kind: 'playlist_director',
+      status: 'WAITING_APPROVAL',
+      progress: 100,
+      approval_token: trace?.approval_token ?? null,
+      trace: trace ? hydrateTraceUrls(trace) : null,
+    });
+  }
+
+  if (path === '/api/metrics' && method === 'GET') {
+    const trace = await fetchDemoJson<AiTraceSnapshot>('traces/director_replay.json');
+    return Response.json({
+      mode: 'replay',
+      jobs: { total: 1, waiting_approval: 1 },
+      llm: {
+        total_prompt_tokens: trace?.metrics?.prompt_tokens ?? 1420,
+        total_completion_tokens: trace?.metrics?.completion_tokens ?? 586,
+        total_estimated_cost_usd: trace?.metrics?.estimated_cost_usd ?? 0.0018,
+      },
+    });
+  }
+
   if (path === '/api/bilibili/status') {
     return Response.json({ logged_in: false, uname: '', is_vip: false, vip_label: '' });
   }

@@ -4,19 +4,19 @@ from __future__ import annotations
 
 import base64
 from concurrent.futures import ThreadPoolExecutor
-import html
 import io
 import json
 import os
 import re
 import tempfile
-import unicodedata
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Optional
 from urllib.parse import urlparse
 
+from pydantic import BaseModel, Field
 from rapidfuzz import fuzz
 
+from backend import ai_runtime as ai_runtime_mod
 from backend import bilibili as bilibili_mod
 from backend import download as download_mod
 from backend import http_client, music_search
@@ -118,21 +118,7 @@ def _is_local_endpoint(base_url: str) -> bool:
     return host in {"127.0.0.1", "localhost", "::1"} or host.endswith(".local")
 
 
-def sanitize_untrusted_text(value: Any, *, max_len: int = 160) -> str:
-    """Clean untrusted third-party metadata before placing inside <untrusted_data> XML tags."""
-    if value is None:
-        return ""
-    raw = str(value)
-    cleaned_chars = [
-        " " if ch in ("\r", "\n", "\t") else ch
-        for ch in raw
-        if unicodedata.category(ch) not in ("Cc", "Cf") or ch in ("\r", "\n", "\t")
-    ]
-    collapsed = re.sub(r"\s+", " ", "".join(cleaned_chars)).strip()
-    if max_len > 0 and len(collapsed) > max_len:
-        cutoff = max(1, max_len - 3)
-        collapsed = collapsed[:cutoff].rstrip() + "..."
-    return html.escape(collapsed, quote=False)
+sanitize_untrusted_text = ai_runtime_mod.sanitize_untrusted_text
 
 
 def is_agent_configured(cfg: dict[str, Any]) -> bool:
@@ -640,23 +626,18 @@ def fetch_candidate_storyboard(candidate: dict[str, Any]) -> tuple[Optional[str]
     return None, None
 
 
-def _extract_json_object(text: str) -> Optional[dict[str, Any]]:
-    cleaned = (text or "").strip()
-    if not cleaned:
-        return None
-    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, re.S)
-    if fence:
-        cleaned = fence.group(1)
-    else:
-        start = cleaned.find("{")
-        end = cleaned.rfind("}")
-        if start != -1 and end > start:
-            cleaned = cleaned[start : end + 1]
-    try:
-        parsed = json.loads(cleaned)
-        return parsed if isinstance(parsed, dict) else None
-    except Exception:
-        return None
+_extract_json_object = ai_runtime_mod.extract_json_object
+
+
+class _ScoutReviewItem(BaseModel):
+    idx: int
+    score: float
+    tag: str = ""
+    reason: str = ""
+
+
+class _ScoutReviewBatch(BaseModel):
+    reviews: list[_ScoutReviewItem] = Field(default_factory=list)
 
 
 def _parse_reviews_dict(parsed: Optional[dict[str, Any]], max_count: int) -> Optional[dict[int, dict[str, Any]]]:
@@ -742,26 +723,6 @@ def _build_scout_prompts(
     return system_prompt, "\n".join(lines)
 
 
-def _call_chat_completions(
-    cfg: dict[str, Any],
-    messages: list[dict[str, Any]],
-    *,
-    timeout: float = 22.0,
-):
-    endpoint = f"{str(cfg['base_url']).rstrip('/')}/chat/completions"
-    headers = {"Content-Type": "application/json"}
-    api_key = str(cfg.get("api_key") or "").strip()
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-    payload = {
-        "model": cfg["model"],
-        "messages": messages,
-        "temperature": 0.1,
-        "max_tokens": 700,
-    }
-    return http_client.post(endpoint, headers=headers, json=payload, timeout=timeout)
-
-
 def _evaluate_top_with_llm(
     top_candidates: list[dict[str, Any]],
     sheet_bytes: Optional[bytes],
@@ -770,11 +731,12 @@ def _evaluate_top_with_llm(
     artist: str,
     expected_duration: Optional[float],
     cfg: dict[str, Any],
+    ctx: Any = None,
     log_fn: Optional[Callable[[str], None]] = None,
-) -> tuple[Optional[dict[int, dict[str, Any]]], bool]:
+) -> tuple[Optional[dict[int, dict[str, Any]]], bool, Optional[dict[str, Any]]]:
     log = log_fn or (lambda _m: None)
     if not top_candidates or not is_agent_configured(cfg):
-        return None, False
+        return None, False, None
 
     system_prompt, text_body = _build_scout_prompts(
         top_candidates,
@@ -785,49 +747,40 @@ def _evaluate_top_with_llm(
     )
 
     use_vision = bool(cfg.get("vision_enabled", True)) and bool(sheet_bytes)
-    content_parts: list[dict[str, Any]] = [{"type": "text", "text": text_body}]
+    user_content: str | list[dict[str, Any]] = text_body
     if use_vision and sheet_bytes:
         b64 = base64.b64encode(sheet_bytes).decode("ascii")
-        content_parts.append(
+        user_content = [
+            {"type": "text", "text": text_body},
             {
                 "type": "image_url",
                 "image_url": {"url": f"data:image/jpeg;base64,{b64}", "detail": "low"},
-            }
-        )
+            },
+        ]
 
-    messages_vision = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": content_parts if use_vision else text_body},
-    ]
+    parsed_batch, trace_record = ai_runtime_mod.call_structured_json(
+        _ScoutReviewBatch,
+        system_prompt=system_prompt,
+        user_content=user_content,
+        cfg=cfg,
+        call_kind="mv_scout_rerank",
+        prompt_version="mv_scout_v2",
+        temperature=0.1,
+        max_tokens=700,
+        timeout=22.0,
+        max_retries=1,
+        max_repair_attempts=1,
+        ctx=ctx,
+        log_fn=log,
+        http_post=http_client.post,
+    )
+    if parsed_batch is None:
+        return None, False, trace_record
 
-    actual_vision = use_vision
-    try:
-        resp = _call_chat_completions(cfg, messages_vision)
-        if use_vision and resp.status_code in (400, 404, 415, 422):
-            actual_vision = False
-            log(f"[MV Scout] 模型 {cfg['model']} 不支持图片输入 (HTTP {resp.status_code})，自动降级为纯文本推理")
-            resp = _call_chat_completions(
-                cfg,
-                [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": text_body},
-                ],
-            )
-        if resp.status_code != 200:
-            log(f"[MV Scout] LLM 接口返回 HTTP {resp.status_code}，回退至本地规则+快照动态度评分")
-            return None, False
-        body = resp.json()
-        raw_text = (
-            ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-        )
-        if isinstance(raw_text, list):
-            raw_text = "".join(str(part.get("text") or "") for part in raw_text if isinstance(part, dict))
-        parsed = _extract_json_object(str(raw_text))
-        reviews = _parse_reviews_dict(parsed, len(top_candidates))
-        return reviews, actual_vision
-    except Exception as exc:
-        log(f"[MV Scout] Agent 调用异常，回退本地视觉动态度与规则评分: {exc}")
-        return None, False
+    reviews = _parse_reviews_dict(parsed_batch.model_dump(), len(top_candidates))
+    meta = json.loads(trace_record.get("meta_json") or "{}")
+    actual_vision = bool(meta.get("used_vision", False))
+    return reviews, actual_vision, trace_record
 
 
 def scout_candidates(
@@ -841,6 +794,7 @@ def scout_candidates(
     inspect_storyboards: bool = True,
     use_llm: bool = True,
     config_path: Path | None = None,
+    ctx: Any = None,
     log_fn: Optional[Callable[[str], None]] = None,
 ) -> dict[str, Any]:
     """Retrieve, inspect storyboards, and rank MV candidates via OpenAI-compatible HTTP API."""
@@ -862,6 +816,7 @@ def scout_candidates(
             "candidates": [],
             "mode": "empty",
             "agent_configured": configured,
+            "trace": None,
         }
 
     scored: list[dict[str, Any]] = []
@@ -907,14 +862,16 @@ def scout_candidates(
     sheet_bytes = compose_director_contact_sheet(storyboards, top_n) if has_storyboards else None
 
     mode = "heuristic_storyboard" if has_storyboards else "heuristic"
+    trace_record: Optional[dict[str, Any]] = None
     if use_llm and configured and top_n > 0:
-        reviews, used_vision = _evaluate_top_with_llm(
+        reviews, used_vision, trace_record = _evaluate_top_with_llm(
             scored[:top_n],
             sheet_bytes,
             title=title,
             artist=artist,
             expected_duration=expected_duration,
             cfg=cfg,
+            ctx=ctx,
             log_fn=log,
         )
         if reviews:
@@ -940,4 +897,5 @@ def scout_candidates(
         "candidates": trimmed,
         "mode": mode,
         "agent_configured": configured,
+        "trace": trace_record,
     }

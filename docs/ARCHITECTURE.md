@@ -1,6 +1,6 @@
 # MRV-02 Studio — System Architecture
 
-This document captures the technical architecture, consistency invariants, deterministic media pipeline, hybrid AI/MIR design, and local-to-cloud portability boundaries of **MRV-02 Studio**.
+This document captures the technical architecture, consistency invariants, deterministic media pipeline, hybrid AI/MIR design, and local-to-cloud portability boundaries of **MRV-02 Studio**. For reproducible stress metrics and AI ablation tables, see [BENCHMARKS.md](BENCHMARKS.md).
 
 ---
 

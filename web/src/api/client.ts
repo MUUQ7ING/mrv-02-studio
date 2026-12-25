@@ -14,7 +14,13 @@ import {
   type CandidateItem,
   type CandidatePlatform,
   type CoverVideoStatus,
+  type DirectorPlanRequest,
+  type DirectorPlanResponse,
+  type JobApproveRequest,
+  type JobApproveResponse,
+  type JobRecord,
   type LyricsResponse,
+  type MetricsSummary,
   type MusicSongMatch,
   type MusicSearchProvider,
   type PlaylistConfig,
@@ -440,6 +446,64 @@ export async function fetchDemoTraceApi(
   workflow: 'playlist_director' | 'contact_sheet_scout',
 ): Promise<AiTraceSnapshot> {
   return requestJson<AiTraceSnapshot>(`/api/demo/trace/${encodeURIComponent(workflow)}`);
+}
+
+export async function planDirectorApi(payload: DirectorPlanRequest): Promise<DirectorPlanResponse> {
+  return requestJson<DirectorPlanResponse>('/api/director/plan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchJobsApi(limit = 20): Promise<{ jobs: JobRecord[] }> {
+  return requestJson<{ jobs: JobRecord[] }>(`/api/jobs?limit=${encodeURIComponent(String(limit))}`);
+}
+
+export async function fetchJobApi(jobId: string): Promise<JobRecord> {
+  return requestJson<JobRecord>(`/api/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export async function fetchJobTraceApi(jobId: string): Promise<AiTraceSnapshot> {
+  return requestJson<AiTraceSnapshot>(`/api/jobs/${encodeURIComponent(jobId)}/trace`);
+}
+
+export async function approveJobApi(
+  jobId: string,
+  payload: JobApproveRequest,
+): Promise<JobApproveResponse> {
+  return requestJson<JobApproveResponse>(`/api/jobs/${encodeURIComponent(jobId)}/approve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function rejectJobApi(
+  jobId: string,
+  payload?: { approval_token?: string; reason?: string },
+): Promise<{ status: string; job_id?: string }> {
+  return requestJson<{ status: string; job_id?: string }>(`/api/jobs/${encodeURIComponent(jobId)}/reject`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload ?? {}),
+  });
+}
+
+export async function cancelJobApi(jobId: string): Promise<{ status: string; job_id?: string }> {
+  return requestJson<{ status: string; job_id?: string }>(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, {
+    method: 'POST',
+  });
+}
+
+export async function resumeJobApi(jobId: string): Promise<{ status: string; job_id?: string }> {
+  return requestJson<{ status: string; job_id?: string }>(`/api/jobs/${encodeURIComponent(jobId)}/resume`, {
+    method: 'POST',
+  });
+}
+
+export async function fetchMetricsApi(): Promise<MetricsSummary> {
+  return requestJson<MetricsSummary>('/api/metrics');
 }
 
 export async function uploadOverlayAsset(file: File): Promise<{

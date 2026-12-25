@@ -13,6 +13,10 @@ import time
 import urllib.parse
 import requests
 
+from backend.logging_setup import get_logger
+
+_LOGGER = get_logger("bilibili")
+
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -81,7 +85,7 @@ def _get_wbi_credentials(session: requests.Session) -> tuple[str, str] | None:
         if not img_key or not sub_key:
             return None
     except Exception as e:
-        print(f"[Bilibili] Failed to fetch nav keys: {e}")
+        _LOGGER.warning("Failed to fetch Bilibili WBI nav keys: %s", e)
         return None
 
     try:
@@ -132,7 +136,7 @@ def search_bilibili(keyword: str, limit: int = 5) -> list[dict]:
             if data.get("code") != 0:
                 if data.get("code") in (-403, -352):
                     _invalidate_wbi_cache()
-                print(f"[Bilibili] Search code {data.get('code')}: {data.get('message')}")
+                _LOGGER.warning("Bilibili search returned code %s: %s", data.get("code"), data.get("message"))
                 return []
 
             results = data.get("data", {}).get("result", [])
@@ -160,7 +164,7 @@ def search_bilibili(keyword: str, limit: int = 5) -> list[dict]:
                     "platform": "bilibili"
                 })
         except Exception as e:
-            print(f"[Bilibili] Search failed: {e}")
+            _LOGGER.warning("Bilibili search failed: %s", e)
 
         return candidates
 

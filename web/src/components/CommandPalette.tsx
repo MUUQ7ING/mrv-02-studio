@@ -39,6 +39,7 @@ export interface CommandPaletteProps {
   fxOpen: boolean;
   onToggleHud: () => void;
   onToggleFx: () => void;
+  onOpenDirector?: () => void;
 }
 
 interface PaletteItem {
@@ -69,6 +70,7 @@ export function CommandPalette({
   fxOpen,
   onToggleHud,
   onToggleFx,
+  onOpenDirector,
 }: CommandPaletteProps) {
   const {
     playlist,
@@ -249,6 +251,19 @@ export function CommandPalette({
         icon: <Layers size={14} />,
         run: () => { setFullEdit(false); setActiveTab('overlays'); },
       },
+      ...(onOpenDirector
+        ? [
+            {
+              id: 'act-ai-director',
+              section: 'actions' as const,
+              label: isPublicDemo ? '打开 AI Director 轨迹回放 (Replay)' : '打开 AI Director 歌单智能编导与 HITL 审批',
+              hint: isPublicDemo ? '查看谐波排序与 Diff 补丁' : 'MIR 排序 + 受限 DSL + QA 自修复',
+              keywords: 'ai director agent plan diff hitl trace 智能 编导 排序 审批',
+              icon: <Sparkles size={14} />,
+              run: onOpenDirector,
+            },
+          ]
+        : []),
       {
         id: 'act-add-track',
         section: 'actions',
@@ -406,6 +421,7 @@ export function CommandPalette({
     renderRemotionVideo,
     onToggleFx,
     onToggleHud,
+    onOpenDirector,
     setShowLogs,
     toggleTheme,
     setShortcutsOpen,

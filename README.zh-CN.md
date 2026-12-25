@@ -1,6 +1,6 @@
 # MRV-02 Studio — 混合智能编排与确定性音视频生产工作台
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [架构文档](docs/ARCHITECTURE.md) · [使用指南](docs/USER_GUIDE.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [架构文档](docs/ARCHITECTURE.md) · [压测与评测](docs/BENCHMARKS.md) · [使用指南](docs/USER_GUIDE.md)
 
 [![CI](https://img.shields.io/badge/CI-pytest%20%2B%20TS%20%2B%20AST%20Guards-22c55e)](#可验证工程指标)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -25,11 +25,12 @@
 - **纯标准 API 接入与 Prompt Injection 隔离**：仅支持标准 OpenAI 兼容 HTTP API（云端 BYOK 或免密本机 Ollama / vLLM；彻底移除本地 CLI 子进程执行面）。所有外部非信任元数据均经 `sanitize_untrusted_text` 清洗截断并由 `<untrusted_data>` XML 边界隔离。
 - **神经 + 纯 NumPy 混合 MIR 引擎**：通过独立子进程隔离 `CPJKU/beat_this`（RoPE Transformer）与 `pychorus`，支持 `--batch-stdin` 批量摊销模型冷启动；同时提供零依赖纯 NumPy 兜底（STFT + 低频通量 + Ellis DP 节拍追踪 + Camelot 24 调性检测）。
 - **非线性 MV 歌词 DTW 同步**：基于 CENS 特征与 MrMsDTW（`scripts/sync_mv_lyrics_worker.py` 含纯 NumPy 兜底），按残差分布自动决策全局线性 `lyrics_offset` 或逐行非线性时间戳重映射，并保留 `orig_time` 保证重跑幂等。
-- **Sprint 2 旗舰演进 — Playlist Director Agent**：有界状态图编排（`MIR_ROUTE` Held-Karp DP 谐波排序 → Strict JSON Schema LLM 编导 → `qa_junctions` 可验证自修复闭环 → `WAITING_APPROVAL` HITL Patch Diff），配套双轨离线 Evals 消融体系。
+- **Playlist Director Agent（`backend/director_agent.py` + `backend/qa_verifier.py`）**：有界 ≤4 步状态图编排（`MIR_ROUTE` Held-Karp DP 谐波排序 → Strict JSON Schema 编导生成 → 纯内存 `qa_verifier` 强拍自修复闭环 → `WAITING_APPROVAL` HITL Patch Diff 并直连前端 50 步撤销栈），配套双轨离线/实盘评测框架（`scripts/run_evals.py`）。
 
 ### 支柱 B — 稳健本地后端底座与确定性多媒体渲染引擎
 
 - **三端单一真源契约**：`backend/schema.py`（Pydantic v2、禁用 `inf/nan`、确定性 UUID5 `song_id`）通过 `scripts/export_types.py` 向 `web/` 与 `remotion/` 同步生成 TypeScript 类型，并在 CI 中以 `--check` 阻断契约漂移。
+- **SQLite WAL 持久化任务状态机与全链路可观测性**：基于 `JobStore` / `WorkerBackend` Protocol 抽象的四表工作区数据库（`jobs`、`job_steps`、`job_events`、`llm_traces`），支持步骤级 `input_hash` Checkpoint、重启孤儿任务恢复（`RUNNING → INTERRUPTED`）、非阻塞 `WAITING_APPROVAL` 一次性令牌审批、`Last-Event-ID` 断线续传 SSE、JSONL 轮转日志（`contextvars` 贯穿链路 ID）以及 `/healthz`、`/readyz`、`/api/metrics`。
 - **类数据库级本地并发一致性与崩溃安全**：基于 canonical SHA-256 `revision` 的乐观锁（冲突返 409 + `PlaylistChanges` 细粒度合并）、防异步任务 Lost Update 的业务键重定位回写、`mkstemp → fsync → os.replace` 崩溃安全原子写、跨项目引用计数媒体 GC，以及音频交接与渲染缓存的磁盘 LRU 容量回收。
 - **安全边界与资源加固**：默认 fail-closed loopback / LAN 随机令牌鉴权（`HttpOnly` + `SameSite=Strict` + `hmac.compare_digest`）、SSRF DNS 异常 fail-closed 拦截、媒体上传流式大小上限 + 扩展名白名单 + 魔数/`ffprobe` 流校验。
 - **无 Priming 48 kHz PCM WAV DSP 与双时钟解耦**：预渲染无压缩 PCM WAV 交接桥段（Cytomic SVF 对数扫频、160 Hz LR2 低频互换、BPM 同步回声）彻底消除 AAC ~21 ms priming 切点爆音；`AudioTransitionLayer.tsx` 提前拉取 Blob URL 并锁定播放源，在回拖重播时保持 Web Audio 时钟稳定。
@@ -56,14 +57,14 @@ flowchart TB
 
     subgraph AI["支柱 A: 混合 AI 与 MIR 感知层"]
         Scout["纯 API 多模态寻片 (4x3 导播图 + XML 边界隔离)"]
-        Director["Sprint 2: Playlist Director Agent (Held-Karp DP + QA 自修复)"]
+        Director["Playlist Director Agent (Held-Karp DP + qa_verifier 自修复)"]
         MIR["节拍与对齐引擎 (beat_this --batch-stdin + 纯 NumPy DP + DTW)"]
     end
 
     subgraph Media["支柱 B: 确定性媒体与存储底座"]
         DSP["48kHz PCM WAV 交接混音 (SVF 扫频 / LR2 低频互换 / 回声)"]
         Render["Remotion 1080p60 导出引擎 + qa_junctions.py 审片验证"]
-        Store["原子 fsync/replace 存储 + 磁盘 LRU + Sprint 2 SQLite WAL 状态机"]
+        Store["SQLite WAL 四表状态机 + 原子 fsync/replace + 磁盘 LRU"]
     end
 
     UI --> Auth
@@ -98,12 +99,13 @@ flowchart TB
 
 | 维度 | 实测指标 | 验证命令 / 来源 |
 | --- | --- | --- |
-| **自动化测试基线** | **240+ 条 pytest 用例**（并发 OCC、MIR 节拍与 DTW、48 kHz DSP、Remotion 差分渲染、Playwright E2E） | `.venv/bin/pytest -v -m "not slow"` |
+| **自动化测试基线** | **169 条快速 pytest 用例全绿**（含 Playwright E2E 共 250+ 条：WAL 状态机、Director HITL、并发 OCC、MIR/DTW、DSP、Remotion TS） | `.venv/bin/pytest -v -m "not slow" --ignore=tests/test_frontend_e2e.py` |
 | **架构与合规自动门禁** | **11 条 AST / 正则守卫**（分层边界、`remotion/src/` 全量确定性、UI 规范、只读应用目录、合规禁词） | `.venv/bin/pytest -v tests/test_architecture_rules.py` |
+| **后端并发与持久性压测** *（本机实测）* | **0 丢更新**（OCC `442.3 ops/s`）· **`28.8k jobs/s`** 单进程 SQLite WAL 本机入队 · **`0.92 ms`** 崩溃恢复 · 20 并发 SSE **0 丢消息** | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
+| **48 kHz PCM WAV DSP 交接** *（本机实测）* | 3 段交接冷渲染 **`720 ms`** · 内容寻址缓存命中 **`0.71 ms`**（`0 ms` AAC priming 漂移，256 MB LRU） | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
+| **AI 管线与系统不变式** | Held-Karp DP 暴力验优（`N ≤ 12`）；纯内存 `qa_verifier` `< 20 ms` + 确定性兜底保证合法输出；4×3 导播图 `85` vs `12 × 85` 视觉 Token *（按定价公式推导）*；真实模型准确率由 `--mode live` 实测 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) |
 | **三端契约一致性** | 单一 Pydantic Schema → Web & Remotion 双端 TS 自动同步 | `.venv/bin/python scripts/export_types.py --check` |
-| **免版权静态在线演示** | **约 1.35 MB 总包体**（3 首真实 CC0 曲目、MIR 节拍/波形/歌词、2 段 PCM WAV 交接、AI 回放轨迹；**0 个 HTTP 501**） | `VITE_MRV_PUBLIC_DEMO=1 npm --prefix web run build` |
-| **音频交接时序精度** | **0 ms AAC priming 漂移**（无压缩 48 kHz PCM WAV + 内容寻址 manifest + 256 MB LRU 回收） | `backend/audio_transitions.py` |
-| **Sprint 2 评测与压测** | *规划推进中*：双轨离线 AI Evals（`evals/`）与 `scripts/bench_pipeline.py` 并发/WAL/渲染吞吐基线 | 见下方 Sprint 2 路线图 |
+| **免版权静态在线演示** | **`1.35 MB` 总包体**（3 首原创 CC0 曲目、MIR 节拍/波形/歌词、2 段 PCM WAV 交接、AI 回放轨迹；**0 个 HTTP 501**） | `VITE_MRV_PUBLIC_DEMO=1 npm --prefix web run build` |
 
 ---
 
@@ -143,18 +145,26 @@ VITE_MRV_PUBLIC_DEMO=1 MRV_BASE_PATH=/ npm --prefix web run dev
 # 运行快速测试套件（API 状态机、MIR、AI、DSP、架构守卫、Remotion TS）
 .venv/bin/pytest -v -m "not slow" --ignore=tests/test_frontend_e2e.py
 
+# 运行后端并发、SQLite WAL、DSP 缓存与 SSE 扇出压测
+.venv/bin/python scripts/bench_pipeline.py --markdown
+
+# 运行离线 AI 管线集成冒烟检查（oracle-mocked）或填入密钥实测真实模型
+.venv/bin/python scripts/run_evals.py --mode offline --markdown -
+DEEPSEEK_API_KEY="sk-..." .venv/bin/python scripts/run_evals.py --mode live --track director --markdown -
+
 # 干跑交接揭开帧数学模型 QA 检查
 .venv/bin/python scripts/qa_junctions.py --dry-run
 ```
 
 ---
 
-## 演进路线图（Sprint 2 — AI × 后端单底座合体）
+## 已完成里程碑与后续扩展
 
-- [ ] **SQLite WAL 四表持久化任务状态机**（`jobs`、`job_steps`、`job_events`、`llm_traces`）：步骤级 Checkpoint 断点续传、分资源细粒度并发锁、崩溃恢复与 `Last-Event-ID` 断线续传 SSE。
-- [ ] **企业级可观测性**：结构化 JSONL 轮转日志（`contextvars` 贯穿 `request_id / job_id / step_id`）、`/healthz`、`/readyz` 与 `/api/metrics`（含 LLM Token 与成本账本）。
-- [ ] **Playlist Director Agent**：有界 ≤4 步混合编排（Held-Karp DP 谐波排序 → Strict JSON Schema 生成 → `qa_junctions` 强拍自修复 → `WAITING_APPROVAL` HITL Diff）。
-- [ ] **双轨离线 Evals 与管线压测基准**：固化离线消融评测报告（`evals/`）与 `scripts/bench_pipeline.py` 压测数据，并一键导出回写在线演示轨迹。
+- [x] **SQLite WAL 四表持久化任务状态机**（`jobs`、`job_steps`、`job_events`、`llm_traces`）：步骤级 Checkpoint 断点续传、分资源细粒度并发锁、崩溃恢复与 `Last-Event-ID` 断线续传 SSE。
+- [x] **企业级可观测性**：结构化 JSONL 轮转日志（`contextvars` 贯穿 `request_id / job_id / step_id`）、`/healthz`、`/readyz` 与 `/api/metrics`（含 LLM Token 与成本账本）。
+- [x] **Playlist Director Agent 与 Live HITL 交互**：有界 ≤4 步混合编排（Held-Karp DP 谐波排序 → Strict JSON Schema 生成 → `qa_verifier` 强拍自修复 → `WAITING_APPROVAL` 局部勾选审批与 50 步撤销）。
+- [x] **后端压测基线与双轨 Eval 框架**：本机后端并发/WAL/DSP/SSE 压测（`scripts/bench_pipeline.py`）与双轨 Eval 框架（`scripts/run_evals.py`，区分 CI 离线管线集成检查与 BYOK `--mode live` 实测）已完整沉淀至 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
+- [ ] **云端 Worker 扩展实现（可选）**：基于现有 `JobStore` / `WorkerBackend` Protocol 无侵入接入 PostgreSQL 与分布式渲染 Worker。
 
 ---
 

@@ -11,6 +11,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 from backend import download as download_mod
+from backend import job_store as job_store_mod
 from backend import schema, source_media
 from backend.errors import ApiError
 from backend.schema import PlaylistConfig
@@ -163,6 +164,14 @@ def save_playlist(data: dict) -> None:
         elif os.path.isabs(file_path):
             song.file_path = download_mod.to_relative_path(file_path, base_dir=str(settings.base_dir))
     schema.save_playlist(model, settings.playlist_file)
+    try:
+        revision = compute_playlist_revision(model.model_dump())
+        job_store_mod.get_job_store().append_event(
+            "playlist_changed",
+            {"project_id": getattr(model, "project_id", "default"), "revision": revision},
+        )
+    except Exception:
+        pass
 
 
 def resolve_path(rel_or_abs: str) -> str:

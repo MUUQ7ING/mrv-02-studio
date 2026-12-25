@@ -19,7 +19,10 @@ import requests
 
 from backend import http_client
 from backend import music_search
+from backend.logging_setup import get_logger
 from backend.schema import DEFAULT_PLAYLIST_PATH, save_playlist as save_playlist_model
+
+_LOGGER = get_logger("netease")
 
 PLAYLIST_FILE = str(DEFAULT_PLAYLIST_PATH)
 MAX_PLAYLIST_TRACKS = 500
@@ -75,7 +78,7 @@ def _fetch_song_details_by_ids(track_ids: list[int], cookies: dict | None = None
                 if isinstance(song, dict) and song.get("id") is not None:
                     by_id[int(song["id"])] = song
         except Exception as e:
-            print(f"[WARN] song detail batch failed: {e}")
+            _LOGGER.warning("NetEase song detail batch failed: %s", e)
     return by_id
 
 
@@ -131,7 +134,7 @@ def fetch_playlist_data(playlist_id: str, limit: int = 0) -> dict:
                 "tracks": tracks,
             }
     except Exception as e:
-        print(f"[WARN] API v6 failed: {e}")
+        _LOGGER.warning("NetEase playlist API v6 failed: %s", e)
 
     url1 = f"https://music.163.com/api/playlist/detail?id={playlist_id}"
     try:
@@ -151,7 +154,7 @@ def fetch_playlist_data(playlist_id: str, limit: int = 0) -> dict:
                 "tracks": tracks,
             }
     except Exception as e:
-        print(f"[WARN] API 1 failed: {e}")
+        _LOGGER.warning("NetEase playlist API v1 fallback failed: %s", e)
 
     url2 = f"https://music.163.com/api/v1/playlist/detail?id={playlist_id}"
     try:
@@ -171,7 +174,7 @@ def fetch_playlist_data(playlist_id: str, limit: int = 0) -> dict:
                 "tracks": tracks,
             }
     except Exception as e:
-        print(f"[ERROR] API 2 failed: {e}")
+        _LOGGER.error("NetEase playlist API v2 fallback failed: %s", e)
 
     raise RuntimeError(f"无法获取网易云歌单 (ID: {playlist_id}) 的数据，请检查网络或歌单是否为公开。")
 
@@ -495,12 +498,12 @@ def import_netease_playlist(
     if not pid:
         raise ValueError(f"无法识别网易云歌单链接或 ID: '{input_str}'")
 
-    print(f"[解析] 正在读取网易云歌单 ID: {pid} ...")
+    _LOGGER.info("Fetching NetEase playlist", extra={"playlist_id": pid})
     pl_data = fetch_playlist_data(pid, limit=limit)
     pl_name = pl_data["name"]
     tracks = pl_data["tracks"]
 
-    print(f"[成功] 获取到歌单《{pl_name}》，共 {len(tracks)} 首歌曲。")
+    _LOGGER.info("Fetched NetEase playlist", extra={"playlist_name": pl_name, "track_count": len(tracks)})
 
     new_songs = convert_tracks_to_songs(
         tracks,
@@ -540,7 +543,7 @@ def import_netease_playlist(
                 existing_keys.add(key)
                 added += 1
             else:
-                print(f"[跳过重复] 《{song['title']}》已存在于配置中")
+                _LOGGER.debug("Skipping duplicate track during import: %s", song["title"])
     else:
         config["output_sequence_name"] = pl_name
         config["songs"] = new_songs

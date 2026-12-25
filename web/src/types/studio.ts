@@ -210,6 +210,83 @@ export interface CoverVideoStatus {
   external_configured: boolean;
 }
 
+export type EnergyCurve = 'build_up' | 'chill_wave' | 'peak_middle';
+
+export type JobStatus =
+  | 'QUEUED'
+  | 'RUNNING'
+  | 'WAITING_APPROVAL'
+  | 'RETRYING'
+  | 'SUCCEEDED'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'INTERRUPTED';
+
+export interface DirectorPlanRequest {
+  instruction?: string;
+  energy_curve?: EnergyCurve;
+  target_duration_sec?: number | null;
+  project_id?: string;
+  idempotency_key?: string;
+}
+
+export interface DirectorPlanResponse {
+  job_id: string;
+  status: JobStatus | string;
+  project_id?: string;
+  kind?: string;
+  message?: string;
+}
+
+export interface JobStepRecord {
+  step_id?: string;
+  step_name: string;
+  step_index?: number;
+  status: 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'REPAIRED' | 'FALLBACK' | 'FAILED' | 'SKIPPED' | string;
+  attempt?: number;
+  duration_ms?: number | null;
+  error_message?: string | null;
+  output_json?: unknown;
+}
+
+export interface JobRecord {
+  job_id: string;
+  project_id?: string;
+  kind: string;
+  status: JobStatus | string;
+  progress?: number;
+  approval_token?: string | null;
+  error_code?: string | null;
+  error_message?: string | null;
+  created_at?: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  updated_at?: string;
+  steps?: JobStepRecord[];
+  trace?: AiTraceSnapshot | null;
+}
+
+export interface JobApproveRequest {
+  approval_token: string;
+  expected_revision?: string;
+  selected_song_ids?: string[];
+}
+
+export interface JobApproveResponse {
+  status: string;
+  job_id?: string;
+  revision?: string;
+  applied_song_ids?: string[];
+  message?: string;
+}
+
+export interface MetricsSummary {
+  jobs?: Record<string, unknown>;
+  llm?: Record<string, unknown>;
+  latency_ms?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
 export interface AiTraceStep {
   step: string;
   status: 'succeeded' | 'repaired' | 'fallback' | 'failed';

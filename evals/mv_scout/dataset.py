@@ -352,7 +352,11 @@ def evaluate_mv_scout_track(
     *,
     mode: str = "offline",
     cfg_override: Optional[dict[str, Any]] = None,
+    text_cfg_override: Optional[dict[str, Any]] = None,
+    vlm_cfg_override: Optional[dict[str, Any]] = None,
+    skip_vlm: bool = False,
     limit: Optional[int] = None,
+    polite_delay_sec: float = 0.0,
 ) -> dict[str, Any]:
     """Run 4-way ablation on 30 zero-scraper desensitized MV Scout cases."""
     cases = build_mv_scout_dataset()
@@ -367,7 +371,8 @@ def evaluate_mv_scout_track(
                 cand["_visual_kind"], seed=c_idx * 17 + k_idx + 1
             )
 
-    live_cfg = ai_runtime_mod.resolve_runtime_config(cfg_override)
+    live_text_cfg = ai_runtime_mod.resolve_runtime_config(text_cfg_override or cfg_override)
+    live_vlm_cfg = ai_runtime_mod.resolve_runtime_config(vlm_cfg_override or cfg_override)
     offline_text_cfg = {
         "provider_mode": "api",
         "base_url": "https://api.openai.com/v1",
@@ -378,12 +383,13 @@ def evaluate_mv_scout_track(
     }
     offline_vlm_cfg = {**offline_text_cfg, "vision_enabled": True}
 
-    ablations = (
+    ablations: list[tuple[str, bool, bool, bool]] = [
         ("heuristic_only", False, False, False),
         ("heuristic_storyboard_mad", True, False, False),
         ("text_only_llm", True, True, False),
-        ("vlm_contact_sheet", True, True, True),
-    )
+    ]
+    if not skip_vlm:
+        ablations.append(("vlm_contact_sheet", True, True, True))
 
     orig_gather = mv_scout_mod.gather_candidates
     orig_fetch = mv_scout_mod.fetch_candidate_storyboard
@@ -402,12 +408,16 @@ def evaluate_mv_scout_track(
             noise_rejected = 0
             schema_passes = 0
             llm_attempts = 0
+            llm_succeeded = 0
+            llm_failed = 0
+            actual_vlm_calls = 0
             latencies: list[float] = []
             costs: list[float] = []
             prompt_tokens_list: list[int] = []
             completion_tokens_list: list[int] = []
+            active_model = ""
 
-            for case in cases:
+            for case_idx, case in enumerate(cases):
                 clean_cands = [
                     {k: v for k, v in cand.items() if not k.startswith("_")}
                     for cand in case["candidates"]
@@ -416,11 +426,16 @@ def evaluate_mv_scout_track(
                 mv_scout_mod.fetch_candidate_storyboard = lambda cand: storyboard_cache.get(cand["id"], (None, None))
 
                 if mode == "live" and use_llm:
-                    active_cfg = {**live_cfg, "vision_enabled": vision_on}
+                    base_live = live_vlm_cfg if vision_on else live_text_cfg
+                    active_cfg = {**base_live, "vision_enabled": vision_on}
+                    active_model = str(active_cfg.get("model") or "")
                     mv_scout_mod.load_agent_config = lambda _p=None, _cfg=active_cfg: dict(_cfg)
                     mv_scout_mod.http_client.post = orig_post
+                    if polite_delay_sec > 0 and case_idx > 0:
+                        time.sleep(polite_delay_sec)
                 else:
                     active_cfg = offline_vlm_cfg if vision_on else offline_text_cfg
+                    active_model = str(active_cfg.get("model") or "") if use_llm else "deterministic"
                     mv_scout_mod.load_agent_config = lambda _p=None, _cfg=active_cfg: dict(_cfg)
                     mv_scout_mod.http_client.post = _make_offline_scout_mock_post(case)
 
@@ -458,12 +473,18 @@ def evaluate_mv_scout_track(
                     llm_attempts += 1
                     if tr and tr.get("schema_valid"):
                         schema_passes += 1
+                        llm_succeeded += 1
+                        if res.get("mode") == "agent_vlm":
+                            actual_vlm_calls += 1
+                    else:
+                        llm_failed += 1
                     if tr:
                         costs.append(float(tr.get("estimated_cost_usd") or 0.0))
                         prompt_tokens_list.append(int(tr.get("prompt_tokens") or 0))
                         completion_tokens_list.append(int(tr.get("completion_tokens") or 0))
 
-                if ab_name == "vlm_contact_sheet" and case["case_id"] == "c01_classic":
+                want_demo_ab = "vlm_contact_sheet" if not skip_vlm else "text_only_llm"
+                if ab_name == want_demo_ab and case["case_id"] == "c01_classic":
                     sample_scout_snapshot = {
                         "trace_id": (tr or {}).get("trace_id", "trc_eval_scout_01"),
                         "job_id": "job_eval_scout_01",
@@ -474,7 +495,7 @@ def evaluate_mv_scout_track(
                         "steps": [
                             {"step": "candidate_recall", "status": "succeeded", "latency_ms": 12, "summary": f"多源召回 {len(ranked)} 条脱敏候选并完成繁简归一初排。"},
                             {"step": "contact_sheet_compose", "status": "succeeded", "latency_ms": 18, "summary": "免下载提取 3 帧快照拼装单张 4×3 导播监看总览图（85 视觉 Token，较 12 张低清图省 91.7%）。"},
-                            {"step": "vlm_rerank", "status": "succeeded", "latency_ms": int(round(elapsed_ms)), "summary": f"单次 VLM (detail:low) + 0.68/0.32 融合推荐 #{ranked[0]['id']} ({ranked[0]['scout_score']} 分)。"},
+                            {"step": "vlm_rerank" if res.get("mode") == "agent_vlm" else "llm_rerank", "status": "succeeded", "latency_ms": int(round(elapsed_ms)), "summary": f"{active_model} ({res.get('mode')}) + 0.68/0.32 融合推荐 #{ranked[0]['id']} ({ranked[0]['scout_score']} 分)。"},
                         ],
                         "metrics": {
                             "prompt_tokens": int((tr or {}).get("prompt_tokens") or 0),
@@ -494,9 +515,13 @@ def evaluate_mv_scout_track(
                     }
 
             n_cases = max(1, len(cases))
-            vis_tokens = CONTACT_SHEET_VISUAL_TOKENS if (use_llm and vision_on) else 0
+            vis_tokens = CONTACT_SHEET_VISUAL_TOKENS if (use_llm and vision_on and actual_vlm_calls > 0) else 0
             summary[ab_name] = {
                 "cases": len(cases),
+                "model": active_model if use_llm else "deterministic",
+                "llm_succeeded": llm_succeeded if use_llm else None,
+                "llm_failed": llm_failed if use_llm else None,
+                "actual_vlm_calls": actual_vlm_calls if (use_llm and vision_on) else 0,
                 "precision_at_1": round(p1_hits / n_cases, 4),
                 "static_rejection_recall": round(static_rejected / max(1, static_total), 4),
                 "noise_rejection_recall": round(noise_rejected / max(1, noise_total), 4),
@@ -514,7 +539,10 @@ def evaluate_mv_scout_track(
                 ),
                 "avg_prompt_tokens": round(statistics.mean(prompt_tokens_list), 1) if prompt_tokens_list else 0.0,
                 "avg_completion_tokens": round(statistics.mean(completion_tokens_list), 1) if completion_tokens_list else 0.0,
+                "total_prompt_tokens": sum(prompt_tokens_list),
+                "total_completion_tokens": sum(completion_tokens_list),
                 "avg_cost_usd": round(statistics.mean(costs), 6) if costs else 0.0,
+                "total_cost_usd": round(sum(costs), 6),
                 "latency_p50_ms": _percentile(latencies, 50),
                 "latency_p95_ms": _percentile(latencies, 95),
             }

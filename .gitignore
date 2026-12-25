@@ -25,6 +25,8 @@ downloads
 *.png
 !templates/progress_bar.png
 !desktop/build-icons/*.png
+!docs/assets/
+!docs/assets/**
 !tests/fixtures/**
 !web/public/demo/**
 *.lrc

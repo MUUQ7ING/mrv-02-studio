@@ -1,35 +1,35 @@
 {
-  "trace_id": "trc_demo_scout_01",
-  "job_id": "job_demo_scout_01",
+  "trace_id": "trc_08b519d0fa66",
+  "job_id": "job_eval_scout_01",
   "mode": "replay",
   "workflow": "contact_sheet_scout",
   "approval_status": "approved",
-  "approval_token": "tok_demo_replay_scout_01",
+  "approval_token": "tok_eval_replay_scout_01",
   "steps": [
     {
       "step": "candidate_recall",
       "status": "succeeded",
-      "latency_ms": 210,
-      "summary": "多源检索召回 4 条脱敏候选样本，完成标题规范化与时长过滤。"
+      "latency_ms": 12,
+      "summary": "多源召回 4 条脱敏候选并完成繁简归一初排。"
     },
     {
       "step": "contact_sheet_compose",
       "status": "succeeded",
-      "latency_ms": 95,
-      "summary": "免下载提取 20%/50%/80% 三帧并合成单张 4×3 导播监看图（视觉 Token 较 12 单图下降 ~83%）；MAD 预筛标出 #2 为静态封面 (0.4)。"
+      "latency_ms": 18,
+      "summary": "免下载提取 3 帧快照拼装单张 4×3 导播监看总览图（85 视觉 Token，较 12 张低清图省 91.7%）。"
     },
     {
-      "step": "vlm_rerank",
+      "step": "llm_rerank",
       "status": "succeeded",
-      "latency_ms": 840,
-      "summary": "单次 VLM (detail:low) 评审完成，0.68 VLM + 0.32 Heuristic 融合推荐 #0 (94 分)，剔除静态音频 #2 (18 分)。"
+      "latency_ms": 1113,
+      "summary": "deepseek-chat (agent_llm) + 0.68/0.32 融合推荐 #g1_1_mv (97 分)。"
     }
   ],
   "metrics": {
-    "prompt_tokens": 920,
-    "completion_tokens": 310,
-    "estimated_cost_usd": 0.0011,
-    "total_latency_ms": 1145,
+    "prompt_tokens": 788,
+    "completion_tokens": 117,
+    "estimated_cost_usd": 0.000341,
+    "total_latency_ms": 1113,
     "schema_valid": true,
     "qa_passed": true,
     "repair_attempts": 0,
@@ -37,58 +37,58 @@
   },
   "artifact": {
     "contact_sheet_url": "traces/contact_sheet_sample.webp",
-    "token_saving_vs_12_images_pct": 83,
+    "token_saving_vs_12_low_pct": 91.7,
     "candidates": [
       {
-        "id": "demo-cand-0",
-        "title": "MRV Synth Lab — Signal Horizon (Official Visual MV · 1080p60)",
+        "id": "g1_1_mv",
+        "title": "MRV Synth Lab - Signal Horizon (Official Music Video)",
         "uploader": "MRV Synth Lab Official",
-        "duration_str": "3:24",
-        "url": "https://example.org/cc0/signal-horizon-official-mv",
-        "thumbnail": "covers/track-1.webp",
+        "duration_str": "3:36",
+        "url": "https://example.org/cc0/g1_1_mv",
+        "thumbnail": "",
         "platform": "youtube",
-        "scout_score": 94,
-        "scout_tag": "官方 MV",
-        "scout_reason": "三帧场景切换丰富 (MAD 24.8)，画幅洁净无水印，优先推荐",
+        "scout_score": 97,
+        "scout_tag": "官方MV",
+        "scout_reason": "官方频道发布，时长接近原曲，动态画面丰富",
         "recommended": true
       },
       {
-        "id": "demo-cand-1",
-        "title": "MRV Synth Lab — Signal Horizon (Modular Studio Live Session)",
-        "uploader": "Telemetry Sessions",
-        "duration_str": "3:31",
-        "url": "https://example.org/cc0/signal-horizon-live",
-        "thumbnail": "covers/track-2.webp",
+        "id": "g1_1_cover",
+        "title": "MRV Synth Lab - Signal Horizon (Acoustic Cover 翻唱)",
+        "uploader": "GuitarCovers",
+        "duration_str": "3:28",
+        "url": "https://example.org/cc0/g1_1_cover",
+        "thumbnail": "",
         "platform": "youtube",
-        "scout_score": 71,
-        "scout_tag": "高清现场",
-        "scout_reason": "动态灯光现场 (MAD 14.2)，可用作备选实拍素材",
+        "scout_score": 45,
+        "scout_tag": "翻唱",
+        "scout_reason": "翻唱版本，非原版官方画面源",
         "recommended": false
       },
       {
-        "id": "demo-cand-3",
-        "title": "Signal Horizon — Kinetic Lyric Visualizer",
-        "uploader": "TypeGrid Archive",
-        "duration_str": "3:20",
-        "url": "https://example.org/cc0/signal-horizon-lyrics",
-        "thumbnail": "covers/track-3.webp",
-        "platform": "bilibili",
-        "scout_score": 34,
-        "scout_tag": "纯歌词版",
-        "scout_reason": "三帧仅含文字滚动 (MAD 4.1)，与工作台内建歌词层冲突",
-        "recommended": false
-      },
-      {
-        "id": "demo-cand-2",
-        "title": "Signal Horizon (Official Audio · Static Album Art)",
+        "id": "g1_1_topic",
+        "title": "Signal Horizon - MRV Synth Lab",
         "uploader": "MRV Synth Lab - Topic",
-        "duration_str": "3:20",
-        "url": "https://example.org/cc0/signal-horizon-static-audio",
-        "thumbnail": "covers/track-1.webp",
+        "duration_str": "3:30",
+        "url": "https://example.org/cc0/g1_1_topic",
+        "thumbnail": "",
         "platform": "youtube",
-        "scout_score": 18,
-        "scout_tag": "静态封面",
-        "scout_reason": "20%/50%/80% 三帧像素几乎完全静止 (MAD 0.4)，已自动排雷剔除",
+        "scout_score": 31,
+        "scout_tag": "静态画面",
+        "scout_reason": "Topic纯音频静态封面，无实拍动画画面",
+        "recommended": false
+      },
+      {
+        "id": "g1_1_react",
+        "title": "【Reaction】Signal Horizon 初听反应与解析",
+        "uploader": "某反应频道",
+        "duration_str": "11:40",
+        "url": "https://example.org/cc0/g1_1_react",
+        "thumbnail": "",
+        "platform": "bilibili",
+        "scout_score": 19,
+        "scout_tag": "Reaction",
+        "scout_reason": "反应解析视频，时长过长且非官方MV",
         "recommended": false
       }
     ]

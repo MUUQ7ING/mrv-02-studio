@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -21,6 +22,35 @@ if str(ROOT_DIR) not in sys.path:
 
 from evals.director.scenarios import evaluate_director_track  # noqa: E402
 from evals.mv_scout.dataset import evaluate_mv_scout_track  # noqa: E402
+
+
+def _load_dotenv_file(path: Optional[Path]) -> None:
+    if path is None or not path.is_file():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        key = k.strip()
+        val = v.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = val
+
+
+def _cfg_from_vlm_env() -> Optional[dict[str, Any]]:
+    vlm_key = os.environ.get("VLM_API_KEY", "").strip()
+    vlm_base = os.environ.get("VLM_BASE_URL", "").strip().rstrip("/")
+    vlm_model = os.environ.get("VLM_MODEL", "").strip()
+    if vlm_key and vlm_base and vlm_model:
+        return {
+            "provider_mode": "api",
+            "base_url": vlm_base,
+            "api_key": vlm_key,
+            "model": vlm_model,
+            "vision_enabled": True,
+        }
+    return None
 
 
 OFFLINE_ORACLE_DISCLAIMER = (
@@ -83,6 +113,8 @@ def render_markdown_report(results: dict[str, Any]) -> str:
             ("Text-Only LLM", "text_only_llm"),
             ("VLM Director Contact Sheet (detail:low)", "vlm_contact_sheet"),
         ):
+            if key not in abl:
+                continue
             m = abl[key]
             sp = f"{m['schema_pass_rate']*100:.1f}%" if m["schema_pass_rate"] is not None else "n/a"
             vt = (
@@ -124,6 +156,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--mode", choices=("offline", "live"), default="offline")
     parser.add_argument("--track", choices=("all", "director", "mv_scout"), default="all")
     parser.add_argument("--limit", type=int, default=None, help="Optional cap on scenario/case count")
+    parser.add_argument("--env-file", type=Path, default=None, help="Optional dotenv file to load into process env")
+    parser.add_argument("--skip-vlm", action="store_true", help="Skip VLM Contact Sheet ablation in mv_scout track")
+    parser.add_argument("--polite-delay", type=float, default=0.0, help="Delay seconds between live mv_scout calls")
     parser.add_argument("--json", type=Path, default=None, help="Optional JSON output path")
     parser.add_argument("--markdown", type=Path, default=None, help="Optional Markdown report path")
     parser.add_argument(
@@ -142,6 +177,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    _load_dotenv_file(args.env_file)
     payload: dict[str, Any] = {"mode": args.mode, "track": args.track}
     if args.mode == "offline":
         payload["note"] = OFFLINE_ORACLE_DISCLAIMER
@@ -149,7 +185,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.track in ("all", "director"):
         payload["director"] = evaluate_director_track(mode=args.mode, limit=args.limit)
     if args.track in ("all", "mv_scout"):
-        payload["mv_scout"] = evaluate_mv_scout_track(mode=args.mode, limit=args.limit)
+        payload["mv_scout"] = evaluate_mv_scout_track(
+            mode=args.mode,
+            vlm_cfg_override=_cfg_from_vlm_env() if args.mode == "live" else None,
+            skip_vlm=args.skip_vlm,
+            limit=args.limit,
+            polite_delay_sec=args.polite_delay,
+        )
 
     md = render_markdown_report(payload)
     print(md)

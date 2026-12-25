@@ -87,8 +87,8 @@ sequenceDiagram
 - **Prompt-Injection Defense**: Untrusted metadata passes through `sanitize_untrusted_text` (strips control/bidi chars, normalizes whitespace, escapes `<`/`>`/`&`, caps length) and is enclosed in `<untrusted_data field="...">` XML blocks.
 - **Visual Compression**: Composites 4 candidates × 3 sampled timeline frames (20% / 50% / 80%) into a single labeled 4×3 **Director Contact Sheet** with local pixel-MAD static-frame pre-filtering, cutting visual token overhead by ~83% compared to 12 separate images.
 
-### Locked Shared Contract: Sprint 2 Unified Runtime & `AiTraceSnapshot`
-To prevent split logging/SSE/state pipelines between backend jobs and AI agents, Sprint 2 converges onto a single SQLite WAL workspace database (`.mrv-studio.db`, four tables: `jobs`, `job_steps`, `job_events`, `llm_traces`) and a unified frontend replay/live projection (`AiTraceSnapshot`):
+### Unified Runtime & `AiTraceSnapshot` Contract
+To prevent split logging/SSE/state pipelines between backend jobs and AI agents, the runtime converges onto a single SQLite WAL workspace database (`.mrv-studio.db`, four tables: `jobs`, `job_steps`, `job_events`, `llm_traces`) and a unified frontend replay/live projection (`AiTraceSnapshot`):
 
 - **SQLite WAL Tables**:
   - `jobs`: `job_id`, `project_id`, `kind`, `idempotency_key`, `status` (`QUEUED | RUNNING | WAITING_APPROVAL | RETRYING | SUCCEEDED | FAILED | CANCELLED | INTERRUPTED`), `progress`, `payload_json`, `result_json`, `approval_token`, timestamps.
@@ -106,7 +106,7 @@ Every stateful local subsystem is isolated behind narrow Python Protocol boundar
 | Concern | Local-First Implementation | Protocol / Boundary | Cloud Production Equivalent |
 | --- | --- | --- | --- |
 | **Audio Source Resolution** | `LocalAudioProvider` (local files / CC0) | `AudioProvider` (`backend/cover_video.py`) | Object-storage signed asset resolver |
-| **Job Queue & Checkpoints** | In-process runner → Sprint 2 SQLite WAL | `JobStore` / `StepContext` | PostgreSQL + Redis / Temporal worker queue |
+| **Job Queue & Checkpoints** | SQLite WAL 4-table store + local worker (`backend/job_store.py`, `job_runner.py`) | `JobStore` / `WorkerBackend` / `StepContext` | PostgreSQL + Redis / Temporal worker queue |
 | **Media & Cache Storage** | Local `MRV_DATA_DIR` + LRU disk eviction | `settings` path resolvers | S3 / GCS bucket + CDN signed URLs |
 | **Video Rendering** | Local Node/Remotion + POSIX `killpg` | `backend/remotion_runner.py` | Stateless containerized Remotion render fleet / Lambda |
 | **Telemetry & AI Tracing** | JSONL logs + SQLite `llm_traces` | `StepContext.log` / `record_llm_trace` | OpenTelemetry + Prometheus + Langfuse/Datadog |

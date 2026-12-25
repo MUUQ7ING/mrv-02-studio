@@ -2,40 +2,54 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [架构文档](docs/ARCHITECTURE.md) · [压测与评测](docs/BENCHMARKS.md) · [使用指南](docs/USER_GUIDE.md)
 
-[![CI](https://img.shields.io/badge/CI-pytest%20%2B%20TS%20%2B%20AST%20Guards-22c55e)](#可验证工程指标)
+[![CI](https://img.shields.io/badge/CI-169%20pytest%20%2B%2011%20AST%20Guards-22c55e)](#可验证工程指标)
+[![Live Demo](https://img.shields.io/badge/Live%20CC0%20Demo-GitHub%20Pages-ff5e2b)](https://muuq7ing.github.io/mrv-02-studio/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab)](#快速开始)
-[![React 19 + Remotion 4](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Remotion%204-ff5e2b)](#系统架构)
 
-**MRV-02 Studio** 是一个 Local-First 的 AI 辅助确定性音视频编排与生产工作台。项目将 **混合多模态 AI 与音乐信息检索（MIR）感知**、**稳健的本地后端工程底座** 以及 **浏览器预览与 1080p 60 fps 导出同源的确定性 Remotion 渲染引擎** 融为一体。
+**MRV-02 Studio** 是一个 Local-First 的 AI 辅助确定性音视频编排与生产工作台。项目将 **混合多模态 AI 与音乐信息检索（MIR）感知**、**SQLite WAL 持久化本地后端底座** 以及 **浏览器预览与 1080p 60 fps 导出同源的确定性 Remotion 渲染引擎** 融为一体。
 
-> **免部署 CC0 在线互动演示（零后端依赖 · 0 个 HTTP 501）**
-> 内置 3 首原创免版权 CC0 合成器电子乐（`120 / 124 / 128 BPM`，Camelot `8B → 8B → 9B`）、离线生成的真实 MIR 节拍网格与波形、预渲染 48 kHz PCM WAV 交接混音、实时 FFT 音频视效，以及交互式 **AI Director / Contact Sheet 轨迹回放**（支持一键应用 `PlaylistChanges` 补丁并 50 步撤销）。
+<p align="center">
+  <img src="docs/assets/hero-preview.png" alt="MRV-02 Studio 硬件感工作台实时 60fps 音频反应舞台、强拍波形与顶部灵动岛" width="100%" />
+</p>
+
+> **[立即体验免部署 CC0 在线互动工作台 →](https://muuq7ing.github.io/mrv-02-studio/)** *（零后端依赖 · 0 个 HTTP 501 · 1.35 MB 静态包）*
+> 内置 3 首原创免版权 CC0 合成器电子乐（`120 / 124 / 128 BPM`，Camelot `8B → 8B → 9B`）、离线生成的真实 MIR 节拍网格与波形、预渲染 48 kHz PCM WAV 交接混音、实时 FFT 音频视效，以及基于 **DeepSeek 真实 Live 评测导出** 的 **AI Director / Scout 轨迹回放**（支持一键应用 `PlaylistChanges` 补丁并 50 步撤销）。
 >
-> **顶部灵动岛一键场景切换**：
-> `[AI DIRECTOR]` 查看谐波排序、受限 DSL 补丁与 QA 自修复回放（支持应用与撤销） · `[BEAT SYNC]` 体验 Sequence 强拍齐拍与 48 kHz PCM WAV 无缝跨曲混音 · `[3D / FX]` 切换程序化 WebGL2 硬件工作台与 FX 实时参数副机。
+> **顶部灵动岛一键场景切换**：`[AI DIRECTOR]` 查看谐波排序、受限 DSL 补丁与 QA 自修复（支持应用与撤销） · `[BEAT SYNC]` 体验 Sequence 强拍齐拍与 48 kHz PCM WAV 跨曲混音 · `[3D / FX]` 切换程序化 WebGL2 硬件工作台与 FX 实时参数副机。
+
+---
+
+## 核心界面与功能演示
+
+| AI Director 智能编导与 HITL Patch Diff | 免下载 4×3 三帧导播监看总览图 |
+| :---: | :---: |
+| ![AI Director HITL Diff 与审批动图](docs/assets/demo-01-director.gif) | ![4x3 多候选三帧导播总览图](docs/assets/demo-02-contact-sheet.png) |
+| 有界 ≤4 步编排（Held-Karp DP 谐波排序 → 受限 DSL → `qa_verifier` 强拍自修复 → 非阻塞 `WAITING_APPROVAL` 局部勾选审批 + 50 步撤销）。 | 采样 4 候选 × 3 帧（20% / 50% / 80%）+ 本地像素 MAD 静态封面预滤（按视觉定价公式推导 `85` vs `12 × 85` Token）。 |
+
+| Sequence 强拍对齐与 48 kHz PCM WAV 混音 | 创意工程差异化优势（严格控幅 ≤10%） |
+| :---: | :---: |
+| ![Sequence 强拍对齐与 WAV 交接动图](docs/assets/demo-03-beat-sync.gif) | ![程序化 WebGL2 3D Braun 机箱旋转动图](docs/assets/demo-04-3d-fx.gif) |
+| 画面转场揭开帧与 48 kHz PCM WAV 预渲染混音（`bass_swap` / `filter_sweep` / `echo_out`）完全解耦，彻底消除 ~21 ms AAC priming 爆音。 | 零外部 3D 模型资产：WebGL2 程序化哑光机箱、自定义 OLED 玻璃着色器与逆矩阵 `matrix3d` 活体 DOM 透视投影。 |
 
 ---
 
 ## 两大核心工程支柱
 
-### 支柱 A — 混合 AI 智能编排、MIR 感知与评测闭环
+### 支柱 A — 混合 AI 智能编排、MIR 感知与真实 Live 评测
 
-- **免下载三帧导播总览图（Director Contact Sheet 视觉压缩）**：无需下载完整候选视频，也无需发送 12 张独立图片。`backend/mv_scout.py` 采样 20% / 50% / 80% 时间轴三帧，先通过本地像素 MAD 动态度过滤静态封面，再将候选拼合为单张带编号的 4×3 导播总览图（`detail: "low"`）一次完成 VLM 视觉重排（`0.68 VLM + 0.32 Heuristic` 融合），并具备四级优雅降级（`agent_vlm → agent_llm → heuristic_storyboard → heuristic`）。
-- **纯标准 API 接入与 Prompt Injection 隔离**：仅支持标准 OpenAI 兼容 HTTP API（云端 BYOK 或免密本机 Ollama / vLLM；彻底移除本地 CLI 子进程执行面）。所有外部非信任元数据均经 `sanitize_untrusted_text` 清洗截断并由 `<untrusted_data>` XML 边界隔离。
-- **神经 + 纯 NumPy 混合 MIR 引擎**：通过独立子进程隔离 `CPJKU/beat_this`（RoPE Transformer）与 `pychorus`，支持 `--batch-stdin` 批量摊销模型冷启动；同时提供零依赖纯 NumPy 兜底（STFT + 低频通量 + Ellis DP 节拍追踪 + Camelot 24 调性检测）。
-- **非线性 MV 歌词 DTW 同步**：基于 CENS 特征与 MrMsDTW（`scripts/sync_mv_lyrics_worker.py` 含纯 NumPy 兜底），按残差分布自动决策全局线性 `lyrics_offset` 或逐行非线性时间戳重映射，并保留 `orig_time` 保证重跑幂等。
-- **Playlist Director Agent（`backend/director_agent.py` + `backend/qa_verifier.py`）**：有界 ≤4 步状态图编排（`MIR_ROUTE` Held-Karp DP 谐波排序 → Strict JSON Schema 编导生成 → 纯内存 `qa_verifier` 强拍自修复闭环 → `WAITING_APPROVAL` HITL Patch Diff 并直连前端 50 步撤销栈），配套双轨离线/实盘评测框架（`scripts/run_evals.py`）。
+- **Playlist Director Agent（`backend/director_agent.py` + `backend/qa_verifier.py`）**：有界 ≤4 步状态图编排（`MIR_ROUTE` Held-Karp DP 谐波排序 → Strict JSON Schema 编导生成 → 纯内存 `qa_verifier` 强拍自修复闭环 → `WAITING_APPROVAL` HITL Patch Diff 并直连前端 50 步撤销栈）。在 18 组多曲风 **Live DeepSeek (`deepseek-chat`)** 实测中，纯 LLM 基线仅达到 **Schema 5.6% / 对拍 0.0%（P95 偏差 `14,241f`）**，而混合架构达到 **Schema & QA 100.0%（P95 偏差 `1f = 16.7 ms`）**、Camelot 兼容率 **`67.2% → 98.0%`**、确定性回吸附 **`168`** 处交接点，均摊成本仅 **`$0.00236 / 歌单`**。
+- **免下载三帧导播总览图（`backend/mv_scout.py`）**：采样 20% / 50% / 80% 三帧快照并先执行本地像素 MAD 动态度过滤——在 30 组脱敏候选实测中，零 LLM 成本（`~2 ms`）即将 `Precision@1` 从 **`63.3% → 86.7% (+23.4 pp)`**、静态封面拦截率从 **`57.1% → 100.0%`**；再通过单张 4×3 导播拼图与四级优雅降级（`agent_vlm → agent_llm → heuristic_storyboard → heuristic`）完成多模态重排。
+- **纯标准 API 接入与 Prompt Injection 隔离（`backend/ai_runtime.py`）**：仅支持标准 OpenAI 兼容 HTTP API（DeepSeek / OpenAI / Gemini / 免密本机 Ollama；零本地 CLI 子进程执行面）。外部非信任元数据均经 `sanitize_untrusted_text` 清洗并由 `<untrusted_data>` XML 边界隔离（Track B 实测注入拦截率 `100%`）。
+- **神经 + 纯 NumPy 混合 MIR 引擎**：独立子进程隔离 `CPJKU/beat_this` + `pychorus`（支持 `--batch-stdin` 摊销冷启动），配套零依赖纯 NumPy 兜底（STFT + Ellis DP 节拍追踪 + Camelot 24 调性）及 CENS + MrMsDTW 非线性歌词对齐（`scripts/sync_mv_lyrics_worker.py`）。
 
 ### 支柱 B — 稳健本地后端底座与确定性多媒体渲染引擎
 
+- **SQLite WAL 四表持久化任务状态机与全链路可观测性**：`backend/job_store.py` + `backend/job_runner.py`（`jobs`、`job_steps`、`job_events`、`llm_traces`）基于 `JobStore` / `WorkerBackend` Protocol 抽象，支持步骤级 `input_hash` Checkpoint、重启孤儿任务恢复（`RUNNING → INTERRUPTED`）、非阻塞 `WAITING_APPROVAL` 一次性审批令牌、`Last-Event-ID` 断线续传 SSE、JSONL 轮转日志（`contextvars` 贯穿链路 ID）以及 `/healthz`、`/readyz`、`/api/metrics`。
 - **三端单一真源契约**：`backend/schema.py`（Pydantic v2、禁用 `inf/nan`、确定性 UUID5 `song_id`）通过 `scripts/export_types.py` 向 `web/` 与 `remotion/` 同步生成 TypeScript 类型，并在 CI 中以 `--check` 阻断契约漂移。
-- **SQLite WAL 持久化任务状态机与全链路可观测性**：基于 `JobStore` / `WorkerBackend` Protocol 抽象的四表工作区数据库（`jobs`、`job_steps`、`job_events`、`llm_traces`），支持步骤级 `input_hash` Checkpoint、重启孤儿任务恢复（`RUNNING → INTERRUPTED`）、非阻塞 `WAITING_APPROVAL` 一次性令牌审批、`Last-Event-ID` 断线续传 SSE、JSONL 轮转日志（`contextvars` 贯穿链路 ID）以及 `/healthz`、`/readyz`、`/api/metrics`。
-- **类数据库级本地并发一致性与崩溃安全**：基于 canonical SHA-256 `revision` 的乐观锁（冲突返 409 + `PlaylistChanges` 细粒度合并）、防异步任务 Lost Update 的业务键重定位回写、`mkstemp → fsync → os.replace` 崩溃安全原子写、跨项目引用计数媒体 GC，以及音频交接与渲染缓存的磁盘 LRU 容量回收。
-- **安全边界与资源加固**：默认 fail-closed loopback / LAN 随机令牌鉴权（`HttpOnly` + `SameSite=Strict` + `hmac.compare_digest`）、SSRF DNS 异常 fail-closed 拦截、媒体上传流式大小上限 + 扩展名白名单 + 魔数/`ffprobe` 流校验。
-- **无 Priming 48 kHz PCM WAV DSP 与双时钟解耦**：预渲染无压缩 PCM WAV 交接桥段（Cytomic SVF 对数扫频、160 Hz LR2 低频互换、BPM 同步回声）彻底消除 AAC ~21 ms priming 切点爆音；`AudioTransitionLayer.tsx` 提前拉取 Blob URL 并锁定播放源，在回拖重播时保持 Web Audio 时钟稳定。
-- **100% 确定性端到端渲染**：浏览器实时 `<Player>` 与离线 1080p 60 fps MP4 导出共享同一套 React/TS 渲染树（`remotion/src/`），内置 30 s 滑窗共享 FFT LRU 缓存、全量 `remotion/src/` 禁 `Math.random`/`Date.now` CI 门禁，以及 `scripts/qa_junctions.py` 逐帧揭开精度核验。
-- **创意工程差异化优势（严格控幅 ≤10%）**：Braun / Teenage Engineering 风格硬件感交互工作台，零外部 3D 模型纯程序化 WebGL2 PBR 机箱 + 自定义 OLED 玻璃着色器 + `matrix3d` 逆矩阵 DOM 透视投影，并以 **Design-as-Code** 规范（`docs/UI_WORKSTATION_SPEC.md`）接入 AST/正则 CI 门禁。
+- **类数据库级本地并发一致性与安全加固**：基于 canonical SHA-256 `revision` 的乐观锁（冲突返 409 + `PlaylistChanges` 细粒度合并）、业务键防异步 Lost Update 回写、`mkstemp → fsync → os.replace` 原子写、跨项目引用计数媒体 GC、磁盘 LRU 容量回收、fail-closed loopback/LAN 令牌鉴权、SSRF DNS fail-closed 拦截及流式上传大小/扩展名/魔数/`ffprobe` 校验。
+- **无 Priming 48 kHz PCM WAV DSP 与 100% 确定性渲染**：预渲染无压缩 PCM WAV 交接桥段（`backend/audio_transitions.py`）彻底消除 ~21 ms AAC priming 漂移；浏览器 `<Player>` 与离线 1080p 60 fps MP4 导出共享同源 `remotion/src/` 渲染树（AST 门禁覆盖全量 `remotion/src/` 禁 `Math.random`/`Date.now`，并内置 30 s 滑窗共享 FFT LRU 缓存）。
+- **系统约束驱动的创意工程（严格控幅 ≤10%）**：Braun / Teenage Engineering 工业设计风硬件工作台（`docs/UI_WORKSTATION_SPEC.md`），通过 AST/正则 CI 门禁实现 **Design-as-Code**。
 
 ---
 
@@ -46,18 +60,18 @@ flowchart TB
     subgraph Client["Web 工作台 (React 19 + WebGL2 + Remotion Player)"]
         UI["2D / 程序化 3D 硬件工作台与灵动岛"]
         Player["共享确定性 Remotion 渲染器 (60fps + 滑窗 FFT)"]
-        Demo["静态 CC0 演示与 AI 轨迹回放层"]
+        Demo["静态 CC0 演示与 Live 导出 AI 轨迹回放"]
     end
 
     subgraph API["FastAPI 网关与契约层 (server.py + api/)"]
         Auth["Loopback / LAN 令牌鉴权与流式上传校验"]
         Schema["Pydantic v2 单源契约 -> export_types.py"]
-        SSE["背压 SSE 事件流与 Revision 乐观锁"]
+        SSE["Last-Event-ID 断线续传 SSE 与 Revision 乐观锁"]
     end
 
     subgraph AI["支柱 A: 混合 AI 与 MIR 感知层"]
-        Scout["纯 API 多模态寻片 (4x3 导播图 + XML 边界隔离)"]
         Director["Playlist Director Agent (Held-Karp DP + qa_verifier 自修复)"]
+        Scout["纯 API 多模态寻片 (4x3 导播图 + XML 边界隔离)"]
         MIR["节拍与对齐引擎 (beat_this --batch-stdin + 纯 NumPy DP + DTW)"]
     end
 
@@ -71,8 +85,8 @@ flowchart TB
     Player <--> DSP
     Demo -.-> Player
     Auth --> Schema --> SSE
-    API --> Scout
     API --> Director
+    API --> Scout
     API --> MIR
     MIR --> DSP
     Director --> Render
@@ -82,30 +96,18 @@ flowchart TB
 
 ---
 
-## 60 秒核心 Demo 演示节奏
-
-| 时间窗 | 展示章节 | 核心工程信号 |
-| --- | --- | --- |
-| `00–08s` | **成片倒叙开场** | 2 首原创 CC0 合成器曲目 1080p 60 fps 强拍丝滑转场成片（逐词歌词 + 实时 FFT 视效） |
-| `08–24s` | **AI Director 与 HITL Diff** | MIR 析出 BPM/Camelot → Playlist Director 生成谐波排序 + 受限 DSL + `qa_junctions` 自修复 → 一键应用与 50 步撤销 |
-| `24–30s` | **三帧导播图降本亮点** | 单张 4×3 导播总览图一次 VLM 调用排除静态音频封面陷阱 |
-| `30–46s` | **全栈后端与 DSP 精度** | Sequence 波形强拍对齐（`±35 ms`）、画面/音乐转场独立控制、预渲染 PCM WAV 交接与实时状态流 |
-| `46–54s` | **确定性同帧一致** | FX 副机旋钮实时调参与离线 MP4 导出像素级一致 |
-| `54–60s` | **审美护城河与工程验证** | 轻旋 3D 硬件机箱 3 秒 → 定格 `pytest` + AST 门禁全绿与系统架构图 |
-
----
-
 ## 可验证工程指标
 
 | 维度 | 实测指标 | 验证命令 / 来源 |
 | --- | --- | --- |
 | **自动化测试基线** | **169 条快速 pytest 用例全绿**（含 Playwright E2E 共 250+ 条：WAL 状态机、Director HITL、并发 OCC、MIR/DTW、DSP、Remotion TS） | `.venv/bin/pytest -v -m "not slow" --ignore=tests/test_frontend_e2e.py` |
 | **架构与合规自动门禁** | **11 条 AST / 正则守卫**（分层边界、`remotion/src/` 全量确定性、UI 规范、只读应用目录、合规禁词） | `.venv/bin/pytest -v tests/test_architecture_rules.py` |
-| **后端并发与持久性压测** *（本机实测）* | **0 丢更新**（OCC `442.3 ops/s`）· **`28.8k jobs/s`** 单进程 SQLite WAL 本机入队 · **`0.92 ms`** 崩溃恢复 · 20 并发 SSE **0 丢消息** | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
+| **后端并发与持久性压测** *（本机实测）* | **0 丢更新**（OCC `442.3 ops/s`）· **`28.8k jobs/s`** 单进程 SQLite WAL 本机入队 · **`0.92 ms`** 崩溃恢复 · 20 并发 SSE **0 丢消息**（P95 `0.138 ms`） | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
 | **48 kHz PCM WAV DSP 交接** *（本机实测）* | 3 段交接冷渲染 **`720 ms`** · 内容寻址缓存命中 **`0.71 ms`**（`0 ms` AAC priming 漂移，256 MB LRU） | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
-| **AI 管线与系统不变式** | Held-Karp DP 暴力验优（`N ≤ 12`）；纯内存 `qa_verifier` `< 20 ms` + 确定性兜底保证合法输出；4×3 导播图 `85` vs `12 × 85` 视觉 Token *（按定价公式推导）*；真实模型准确率由 `--mode live` 实测 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) |
+| **轨道 A：Live Director 实测** *（`deepseek-chat`，18 场景）* | Pure LLM `5.6%` Schema / `0%` 对拍（P95 `14,241f`）→ **Hybrid `100%` Schema & QA（P95 `1f = 16.7 ms`）**、Camelot **`67.2% → 98.0%`**、`168` 处回吸附、**`$0.00236 / 歌单`** | [docs/BENCHMARKS.md](docs/BENCHMARKS.md#2-track-a--playlist-director-agent-live-api--deepseek-deepseek-chat--18-scenarios) |
+| **轨道 B：Live Scout 消融** *（`deepseek-chat`，30 组）* | Heuristic `63.3%` → **+MAD `86.7%`（`+23.4 pp`、静态拦截 `100%`、`$0`、`2 ms`）** → Live Text-LLM `86.7%`（`30/30` 成功、`100%` Schema/抗注入、`$0.00034`）；第 4 行 Live VLM 待接通端点（*TBD*，视觉 Token 按公式推导 `85` vs `12×85`） | [docs/BENCHMARKS.md](docs/BENCHMARKS.md#3-track-b--mv-scout-candidate-ranking-ablation-live-deepseek-chat--30-cases--120-candidates) |
 | **三端契约一致性** | 单一 Pydantic Schema → Web & Remotion 双端 TS 自动同步 | `.venv/bin/python scripts/export_types.py --check` |
-| **免版权静态在线演示** | **`1.35 MB` 总包体**（3 首原创 CC0 曲目、MIR 节拍/波形/歌词、2 段 PCM WAV 交接、AI 回放轨迹；**0 个 HTTP 501**） | `VITE_MRV_PUBLIC_DEMO=1 npm --prefix web run build` |
+| **免版权静态在线演示** | **`1.35 MB` 总包体**（3 首原创 CC0 曲目、MIR 节拍/波形/歌词、2 段 PCM WAV 交接、Live DeepSeek 导出轨迹；**0 个 HTTP 501**） | [在线体验](https://muuq7ing.github.io/mrv-02-studio/) |
 
 ---
 
@@ -114,6 +116,9 @@ flowchart TB
 环境要求：**Python 3.10+**、**Node.js 22+**、**FFmpeg**。
 
 ```bash
+git clone https://github.com/MUUQ7ING/mrv-02-studio.git
+cd mrv-02-studio
+
 # 1. 创建 Python 虚拟环境并安装核心依赖
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
@@ -136,35 +141,22 @@ cp playlist.example.json playlist.json
 VITE_MRV_PUBLIC_DEMO=1 MRV_BASE_PATH=/ npm --prefix web run dev
 ```
 
-### 测试与工程门禁
+### 测试、压测与真实 Live 评测
 
 ```bash
 # 检查后端 Schema 与双端 TS 类型是否同步
 .venv/bin/python scripts/export_types.py --check
 
-# 运行快速测试套件（API 状态机、MIR、AI、DSP、架构守卫、Remotion TS）
+# 运行快速测试套件（API、WAL 状态机、Director、MIR、DSP、架构守卫、Remotion TS）
 .venv/bin/pytest -v -m "not slow" --ignore=tests/test_frontend_e2e.py
 
 # 运行后端并发、SQLite WAL、DSP 缓存与 SSE 扇出压测
 .venv/bin/python scripts/bench_pipeline.py --markdown
 
-# 运行离线 AI 管线集成冒烟检查（oracle-mocked）或填入密钥实测真实模型
-.venv/bin/python scripts/run_evals.py --mode offline --markdown -
+# 运行真实 Live 模型评测（或 --mode offline 跑零成本 CI 管线冒烟检查）
 DEEPSEEK_API_KEY="sk-..." .venv/bin/python scripts/run_evals.py --mode live --track director --markdown -
-
-# 干跑交接揭开帧数学模型 QA 检查
-.venv/bin/python scripts/qa_junctions.py --dry-run
+OPENAI_API_KEY="sk-..."   .venv/bin/python scripts/run_evals.py --mode live --track mv_scout --markdown -
 ```
-
----
-
-## 已完成里程碑与后续扩展
-
-- [x] **SQLite WAL 四表持久化任务状态机**（`jobs`、`job_steps`、`job_events`、`llm_traces`）：步骤级 Checkpoint 断点续传、分资源细粒度并发锁、崩溃恢复与 `Last-Event-ID` 断线续传 SSE。
-- [x] **企业级可观测性**：结构化 JSONL 轮转日志（`contextvars` 贯穿 `request_id / job_id / step_id`）、`/healthz`、`/readyz` 与 `/api/metrics`（含 LLM Token 与成本账本）。
-- [x] **Playlist Director Agent 与 Live HITL 交互**：有界 ≤4 步混合编排（Held-Karp DP 谐波排序 → Strict JSON Schema 生成 → `qa_verifier` 强拍自修复 → `WAITING_APPROVAL` 局部勾选审批与 50 步撤销）。
-- [x] **后端压测基线与双轨 Eval 框架**：本机后端并发/WAL/DSP/SSE 压测（`scripts/bench_pipeline.py`）与双轨 Eval 框架（`scripts/run_evals.py`，区分 CI 离线管线集成检查与 BYOK `--mode live` 实测）已完整沉淀至 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
-- [ ] **云端 Worker 扩展实现（可选）**：基于现有 `JobStore` / `WorkerBackend` Protocol 无侵入接入 PostgreSQL 与分布式渲染 Worker。
 
 ---
 

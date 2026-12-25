@@ -1,6 +1,6 @@
 {
-  "trace_id": "trc_demo_director_01",
-  "job_id": "job_demo_director_01",
+  "trace_id": "trc_8ee2e1dbb6e7",
+  "job_id": "job_980ce152c718",
   "mode": "replay",
   "workflow": "playlist_director",
   "approval_status": "waiting_approval",
@@ -9,73 +9,79 @@
     {
       "step": "mir_route",
       "status": "succeeded",
-      "latency_ms": 14,
-      "summary": "Held-Karp DP 谐波排序完成：8B (120 BPM) → 8B (124 BPM) → 9B (128 BPM)，保持 100% Camelot 兼容且最大 BPM 跳变由 8.0 降至 4.0。"
+      "latency_ms": 1,
+      "summary": "held_karp_dp 谐波排序完成：9B→8B→8B，Camelot 兼容率 100%→100%，最大 BPM 跳变 4.0→4.0。"
     },
     {
       "step": "director_generate",
       "status": "succeeded",
-      "latency_ms": 1180,
-      "summary": "Strict JSON Schema 单次通过：为 3 首曲目生成差异化舞台、≤2 项无冲突修饰器组合、转场与双语推荐语。"
+      "latency_ms": 1826,
+      "summary": "Strict JSON Schema 通过：为 3 首曲目生成舞台、≤2 修饰器、转场与推荐语。"
     },
     {
       "step": "qa_verify_repair",
       "status": "repaired",
-      "latency_ms": 19,
-      "summary": "qa_junctions 检测到交接 #2 切点偏离强拍 +5 帧，确定性回吸附至 1 帧以内（±16.7ms @60fps）。"
+      "latency_ms": 1388,
+      "summary": "QA 校验发现 5 项违例，经确定性回吸附 (4 处) + LLM 定向修复 后通过（最大对拍偏差 0f）。"
     },
     {
       "step": "hitl_approval",
       "status": "succeeded",
-      "latency_ms": 2,
-      "summary": "已生成受控 PlaylistChanges Patch Diff 并释放 Worker 线程，等待人工审阅确认（支持 50 步 Undo）。"
+      "latency_ms": 1,
+      "summary": "已生成受控 PlaylistChanges Patch Diff 并释放 Worker 线程，等待人工审阅确认（支持局部勾选与 50 步 Undo）。"
     }
   ],
   "metrics": {
-    "prompt_tokens": 1420,
-    "completion_tokens": 586,
-    "estimated_cost_usd": 0.0018,
-    "total_latency_ms": 1215,
+    "prompt_tokens": 2793,
+    "completion_tokens": 882,
+    "estimated_cost_usd": 0.001724,
+    "total_latency_ms": 3215,
     "schema_valid": true,
     "qa_passed": true,
-    "repair_attempts": 1,
-    "fallback_mode": "none"
+    "repair_attempts": 5,
+    "fallback_mode": "qa_guardrail_fallback"
   },
   "artifact": {
     "before_order": [
-      "demo-midnight-telemetry",
-      "demo-signal-horizon",
-      "demo-amber-transit"
-    ],
-    "after_order": [
       "demo-signal-horizon",
       "demo-amber-transit",
       "demo-midnight-telemetry"
     ],
+    "after_order": [
+      "demo-midnight-telemetry",
+      "demo-amber-transit",
+      "demo-signal-horizon"
+    ],
     "qa_report": {
-      "max_beat_delta_frames": 1,
-      "camelot_path": "8B→8B→9B",
+      "max_beat_delta_frames": 0,
+      "camelot_path": "9B→8B→8B",
       "camelot_compat_before": 1.0,
       "camelot_compat_after": 1.0,
-      "bpm_jump_max_before": 8.0,
+      "bpm_jump_max_before": 4.0,
       "bpm_jump_max_after": 4.0,
-      "bpm_jump_mean_before": 6.0,
+      "bpm_jump_mean_before": 4.0,
       "bpm_jump_mean_after": 4.0,
-      "repaired_junctions": 1,
-      "schema_valid": true
+      "bpm_jump_median_before": 4.0,
+      "bpm_jump_median_after": 4.0,
+      "repaired_junctions": 4,
+      "repair_attempts": 5,
+      "llm_repair_used": true,
+      "schema_valid": true,
+      "passed": true,
+      "qa_passed": true,
+      "total_duration_sec": 46.483,
+      "violations_remaining": 0
     },
     "patch_diff": {
       "project_id": "demo",
       "fields": {
-        "transition": {
-          "video_style": "blur_slide",
-          "video_duration": 0.6,
-          "audio_duration": 1.0,
-          "video_beats": 1.0,
-          "audio_beats": 2.0,
-          "bass_swap": false,
-          "audio_style": "bass_swap",
-          "sfx": "none"
+        "intro": {
+          "enabled": false,
+          "text": "午夜遥测启程，琥珀色过渡，信号地平线收束。",
+          "auto_duration": true,
+          "duration": 5.0,
+          "bg_mode": "blur_first_song",
+          "bg_image": ""
         }
       },
       "previous_order": [
@@ -84,38 +90,43 @@
         "demo-midnight-telemetry"
       ],
       "order": [
-        "demo-signal-horizon",
+        "demo-midnight-telemetry",
         "demo-amber-transit",
-        "demo-midnight-telemetry"
+        "demo-signal-horizon"
       ],
       "songs": {
-        "demo-signal-horizon": {
+        "demo-midnight-telemetry": {
+          "start": "0:03.521",
+          "end": "0:18.801",
           "visual_effect": "lyric_stage",
           "visual_modifiers": [
             "beat_pulse",
             "background_particles"
           ],
-          "reason": "120 BPM 8B 开场合成器琶音，第 3 小节强拍推入饱满低频。\n[AI Director] 8B 120 BPM opener locked to measure 3 downbeat."
+          "transition_style": "light_leak_cool",
+          "audio_transition": "equal_power",
+          "reason": "128 BPM 与 9B 调性构成冷冽开场，lyric_stage 配合 cyber_hud 与 waveform_aura 强化数据感，避免与后续曲目视觉重复。"
         },
         "demo-amber-transit": {
-          "visual_effect": "cover",
+          "start": "0:02.478",
+          "end": "0:18.367",
           "visual_modifiers": [
-            "beat_pulse",
-            "waveform_aura"
+            "waveform_aura",
+            "background_particles"
           ],
-          "transition_style": "blur_slide",
-          "audio_transition": "bass_swap",
-          "reason": "124 BPM 8B 同调无缝承接，160Hz 低频互换保持能量连贯。\n[AI Director] Same-key 8B→8B step (+4 BPM) with 160Hz bass-swap continuity."
+          "transition_style": "cross_dissolve",
+          "reason": "124 BPM 从 9B 过渡到 8B，能量升至 0.463；cover 搭配 waveform_aura 与 background_particles 呼应低频切换与琥珀色氛围。"
         },
-        "demo-midnight-telemetry": {
-          "visual_effect": "cover",
+        "demo-signal-horizon": {
+          "start": "0:00.482",
+          "end": "0:16.753",
           "visual_modifiers": [
-            "beat_pulse",
-            "spectrum_terrain"
+            "grid_background",
+            "beat_pulse"
           ],
-          "transition_style": "light_leak",
-          "audio_transition": "filter_sweep",
-          "reason": "128 BPM 9B 顺时针和声推进收尾，SVF 对数扫频衔接频谱地形。\n[AI Director] Peak 9B (+1 Camelot, 128 BPM) finale with SVF sweep & spectrum terrain."
+          "transition_style": "dip_to_black",
+          "audio_transition": "bass_swap",
+          "reason": "120 BPM 稳守 8B，能量 0.435 收束；lyric_stage 以 grid_background 与 beat_pulse 呈现网格地平线与节拍锁定，dip_to_black 干净收尾。"
         }
       }
     }

@@ -664,6 +664,10 @@ def evaluate_director_track(
         "model": "deepseek-chat",
         "vision_enabled": False,
     }
+    active_model = str((live_cfg if mode == "live" else offline_cfg).get("model") or "unknown")
+    active_provider = ai_runtime_mod.infer_provider_name(
+        str((live_cfg if mode == "live" else offline_cfg).get("base_url") or "")
+    )
 
     baseline_rows: list[dict[str, Any]] = []
     hybrid_rows: list[dict[str, Any]] = []
@@ -715,17 +719,37 @@ def evaluate_director_track(
             "latency_ms": int(metrics["total_latency_ms"]),
             "llm_calls_used": int(res["llm_calls_used"]),
             "repaired_junctions": int(qa_rep["repaired_junctions"]),
+            "llm_repair_used": bool(qa_rep.get("llm_repair_used", False)),
+            "fallback_mode": str(metrics.get("fallback_mode") or "none"),
         })
         if sc["scenario_id"] == "s01_demo_mirror_3":
             demo_trace_snapshot = copy.deepcopy(res["trace_snapshot"])
             demo_trace_snapshot["mode"] = "replay"
+            # Preserve clean public demo token & project_id for zero-config Pages replay
+            demo_trace_snapshot["approval_token"] = "tok_demo_replay_director_01"
+            patch = (demo_trace_snapshot.get("artifact") or {}).get("patch_diff")
+            if isinstance(patch, dict):
+                patch["project_id"] = "demo"
+                # Demo playlist.json is already ordered [signal-horizon, amber-transit, midnight-telemetry]
+                patch["previous_order"] = list(patch.get("order") or [])
 
     return {
         "track": "director_agent",
         "mode": mode,
+        "provider": active_provider,
+        "model": active_model,
         "systems": {
             "pure_llm_baseline": _aggregate_director_rows(baseline_rows),
             "hybrid_mir_qa_agent": _aggregate_director_rows(hybrid_rows),
+        },
+        "hybrid_diagnostics": {
+            "total_llm_calls": sum(r["llm_calls_used"] for r in hybrid_rows),
+            "llm_repair_triggered_scenarios": sum(1 for r in hybrid_rows if r["llm_repair_used"]),
+            "fallback_scenarios": sum(1 for r in hybrid_rows if r["fallback_mode"] != "none"),
+            "total_repaired_junctions": sum(r["repaired_junctions"] for r in hybrid_rows),
+            "total_prompt_tokens": sum(r["prompt_tokens"] for r in hybrid_rows),
+            "total_completion_tokens": sum(r["completion_tokens"] for r in hybrid_rows),
+            "total_cost_usd": round(sum(r["estimated_cost_usd"] for r in hybrid_rows), 6),
         },
         "demo_trace_snapshot": demo_trace_snapshot,
     }

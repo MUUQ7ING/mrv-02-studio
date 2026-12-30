@@ -32,6 +32,7 @@ import { EdgeCompanionDock } from './components/ui/EdgeCompanionDock';
 import { StudioProvider, useHistoryState, useStudioStatus, useStudioStore } from './state/useStudioStore';
 import { useUnifiedHistory } from './state/useCompanionHistory';
 import { formatSongDuration } from './utils/time';
+import { formatTrackIndex, resolveDisplayIndex } from '../../remotion/src/utils/indexOrder';
 import { EmptyStateView } from './views/EmptyStateView';
 import { IntroGlobalView } from './views/IntroGlobalView';
 import { MonitorTrimView } from './views/MonitorTrimView';
@@ -648,7 +649,9 @@ function StudioShell({ shellRef, projected, view, desktop, viewError, onToggleVi
               <div className="deck-bar-left">
                 <div className="deck-id">
                   <span className="deck-index">
-                    {editingTrack ? String(activeIdx + 1).padStart(2, '0') : '00'}
+                    {editingTrack
+                      ? formatTrackIndex(resolveDisplayIndex(activeIdx, playlist.songs.length, playlist.index_order, activeSong.display_index))
+                      : '00'}
                   </span>
                   <div className="deck-title-wrap">
                     <div className="deck-title" data-testid="deck-title" title={editingTrack ? activeSong.title : undefined}>

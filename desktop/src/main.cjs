@@ -22,6 +22,14 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 const APP_ROOT = path.resolve(__dirname, '..', '..');
 const daemon = new BackendDaemon();
 
+// The portable build keeps projects, accounts and caches in a `data` folder beside the executable,
+// so the whole folder can be copied to another computer or simply deleted.
+const portableDataDir =
+  app.isPackaged && fs.existsSync(path.join(process.resourcesPath, 'portable'))
+    ? path.join(path.dirname(process.execPath), 'data')
+    : null;
+if (portableDataDir) app.setPath('userData', path.join(portableDataDir, 'app'));
+
 let mainWindow = null;
 let currentServerUrl = null;
 let quitting = false;
@@ -51,8 +59,9 @@ function savePrefs(patch) {
 
 function currentPaths() {
   const prefs = loadPrefs();
-  const fallbackWs =
-    !app.isPackaged && fs.existsSync(path.join(APP_ROOT, 'playlist.json'))
+  const fallbackWs = portableDataDir
+    ? path.join(portableDataDir, 'workspace')
+    : !app.isPackaged && fs.existsSync(path.join(APP_ROOT, 'playlist.json'))
       ? APP_ROOT
       : undefined;
   return resolveDesktopPaths({

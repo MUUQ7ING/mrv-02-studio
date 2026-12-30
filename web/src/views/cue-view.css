@@ -30,4 +30,38 @@
   padding-top: 8px;
   border-top: 1px solid var(--border-hair);
 }
+
+.cue-overlap-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hair);
+}
+
+.cue-overlap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cue-overlap-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cue-overlap-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--key-h-s);
+}
+
+.cue-overlap-unit {
+  font-size: 10px;
+  color: var(--ink-mute, #888);
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
+}
 }

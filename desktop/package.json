@@ -12,7 +12,8 @@
     "dev": "electron .",
     "pack": "npm run prepare:bundle && npm run prepare:runtime && electron-builder --dir",
     "build:mac": "npm run prepare:bundle && npm run prepare:runtime && electron-builder --mac dmg",
-    "build:win": "npm run prepare:bundle && npm run prepare:runtime && electron-builder --win nsis"
+    "build:win": "npm run prepare:bundle && npm run prepare:runtime && electron-builder --win nsis",
+    "build:win-portable": "node scripts/build-win-portable.mjs"
   },
   "devDependencies": {
     "electron": "^35.7.5",

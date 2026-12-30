@@ -52,6 +52,10 @@ export interface ExpandedSegment {
   clip: SongClip;
   startFrame: number;
   durationFrames: number;
+  visualStartFrame: number;
+  visualDurationFrames: number;
+  overlapAfterFrames: number;
+  stepOverlapFrames: number;
   transitionAfterStyle: string;
   transitionAfterFrames: number;
   overlayAfterStyle: string;
@@ -73,7 +77,7 @@ export interface ExpandedSegment {
 
 export function getPlaylistDurationFrames(playlist: PlaylistConfig, fps: number): number {
   const frames = expandPlaylistSegments(playlist, fps).reduce(
-    (total, segment) => total + segment.durationFrames - segment.transitionAfterFrames + segment.blackAfterFrames,
+    (total, segment) => total + segment.durationFrames - segment.stepOverlapFrames + segment.blackAfterFrames,
     0,
   );
   return Math.max(fps, frames);
@@ -144,17 +148,27 @@ export function expandPlaylistSegments(
       : next.songIndex === item.songIndex
         ? innerClipTransitionFrames(playlist, item.song, fps)
         : audioTransitionFrames(playlist, item.song, fps);
-    const audioInFrames = isSongStart && typeof item.song.audio_fade_in === 'number'
-      ? Math.min(item.durationFrames, Math.max(0, Math.round(item.song.audio_fade_in * fps)))
+    const clipFadeIn = typeof item.clip.audio_fade_in === 'number'
+      ? item.clip.audio_fade_in
+      : (isSongStart && typeof item.song.audio_fade_in === 'number' ? item.song.audio_fade_in : null);
+    const clipFadeOut = typeof item.clip.audio_fade_out === 'number'
+      ? item.clip.audio_fade_out
+      : (isSongEnd && typeof item.song.audio_fade_out === 'number' ? item.song.audio_fade_out : null);
+    const audioInFrames = clipFadeIn !== null
+      ? Math.min(item.durationFrames, Math.max(0, Math.round(clipFadeIn * fps)))
       : defaultAudioIn;
-    const audioOutFrames = isSongEnd && typeof item.song.audio_fade_out === 'number'
-      ? Math.min(item.durationFrames, Math.max(0, Math.round(item.song.audio_fade_out * fps)))
+    const audioOutFrames = clipFadeOut !== null
+      ? Math.min(item.durationFrames, Math.max(0, Math.round(clipFadeOut * fps)))
       : defaultAudioOut;
 
     if (!next) {
       return {
         ...item,
         startFrame: 0,
+        visualStartFrame: 0,
+        visualDurationFrames: item.durationFrames,
+        overlapAfterFrames: 0,
+        stepOverlapFrames: 0,
         overlays,
         transitionAfterStyle: 'none',
         transitionAfterFrames: 0,
@@ -172,12 +186,24 @@ export function expandPlaylistSegments(
     }
 
     if (next.songIndex === item.songIndex) {
+      const innerFrames = innerClipTransitionFrames(playlist, item.song, fps);
+      const rawClipOverlapSec = typeof next.clip.audio_overlap === 'number' && Number.isFinite(next.clip.audio_overlap)
+        ? Math.max(0, next.clip.audio_overlap)
+        : 0;
+      const maxOverlapFrames = Math.floor(Math.min(item.durationFrames, next.durationFrames) * 0.85);
+      const overlapAfterFrames = rawClipOverlapSec > 0
+        ? Math.max(0, Math.min(Math.round(rawClipOverlapSec * fps), maxOverlapFrames))
+        : 0;
       return {
         ...item,
         startFrame: 0,
+        visualStartFrame: 0,
+        visualDurationFrames: item.durationFrames,
+        overlapAfterFrames,
+        stepOverlapFrames: Math.max(overlapAfterFrames, innerFrames),
         overlays,
         transitionAfterStyle: 'cross_dissolve',
-        transitionAfterFrames: innerClipTransitionFrames(playlist, item.song, fps),
+        transitionAfterFrames: innerFrames,
         overlayAfterStyle: 'none',
         overlayAfterFrames: 0,
         blackAfterFrames: 0,
@@ -202,6 +228,10 @@ export function expandPlaylistSegments(
       return {
         ...item,
         startFrame: 0,
+        visualStartFrame: 0,
+        visualDurationFrames: item.durationFrames,
+        overlapAfterFrames: 0,
+        stepOverlapFrames: 0,
         overlays,
         transitionAfterStyle: 'none',
         transitionAfterFrames: 0,
@@ -219,6 +249,14 @@ export function expandPlaylistSegments(
       };
     }
 
+    const rawOverlapSec = typeof next.song.audio_overlap === 'number' && Number.isFinite(next.song.audio_overlap)
+      ? Math.max(0, next.song.audio_overlap)
+      : 0;
+    const maxOverlapFrames = Math.floor(Math.min(item.durationFrames, next.durationFrames) * 0.85);
+    const overlapAfterFrames = rawOverlapSec > 0
+      ? Math.max(0, Math.min(Math.round(rawOverlapSec * fps), maxOverlapFrames))
+      : 0;
+
     const style = resolveIncomingStyle(next.song, playlist);
     const videoFrames = transitionFrames(playlist, item.song, fps);
 
@@ -226,6 +264,10 @@ export function expandPlaylistSegments(
       return {
         ...item,
         startFrame: 0,
+        visualStartFrame: 0,
+        visualDurationFrames: item.durationFrames,
+        overlapAfterFrames,
+        stepOverlapFrames: overlapAfterFrames,
         overlays,
         transitionAfterStyle: 'none',
         transitionAfterFrames: 0,
@@ -248,6 +290,10 @@ export function expandPlaylistSegments(
     return {
       ...item,
       startFrame: 0,
+      visualStartFrame: 0,
+      visualDurationFrames: item.durationFrames,
+      overlapAfterFrames,
+      stepOverlapFrames: Math.max(overlapAfterFrames, frames),
       overlays,
       transitionAfterStyle: style,
       transitionAfterFrames: frames,
@@ -265,43 +311,92 @@ export function expandPlaylistSegments(
   });
 
   let cursor = 0;
+  let prevStepOverlap = 0;
+  const visualStartBefore = new Array<number>(segments.length).fill(0);
+  const visualEndAfter = new Array<number>(segments.length).fill(0);
+
   segments.forEach((segment, index) => {
     segment.startFrame = cursor;
     const next = segments[index + 1];
+    if (next && segment.blackAfterFrames === 0 && segment.overlapAfterFrames > 0) {
+      // Prevent incoming and outgoing overlaps on the same segment from colliding.
+      const roomAfterPrev = Math.max(0, segment.durationFrames - prevStepOverlap);
+      if (segment.overlapAfterFrames > roomAfterPrev) {
+        segment.overlapAfterFrames = roomAfterPrev;
+      }
+      segment.stepOverlapFrames = Math.max(segment.overlapAfterFrames, segment.transitionAfterFrames);
+    }
+
+    const segVisualStart = index === 0 ? 0 : visualStartBefore[index];
+    segment.visualStartFrame = segVisualStart;
+
     if (next && segment.blackAfterFrames === 0) {
-      if (segment.transitionAfterFrames > 0) {
-        const r = getRevealRatio(segment.transitionAfterStyle);
-        segment.revealFrame =
-          cursor +
-          segment.durationFrames -
-          segment.transitionAfterFrames +
-          Math.round(r * segment.transitionAfterFrames);
+      if (segment.overlapAfterFrames > 0) {
+        const overlapStart = cursor + segment.durationFrames - segment.stepOverlapFrames;
+        const midpoint = overlapStart + Math.floor(segment.stepOverlapFrames / 2);
+        const transStart = midpoint - Math.floor(segment.transitionAfterFrames / 2);
+        const transEnd = transStart + segment.transitionAfterFrames;
+        if (segment.transitionAfterFrames > 0) {
+          const r = getRevealRatio(segment.transitionAfterStyle);
+          segment.revealFrame = transStart + Math.round(r * segment.transitionAfterFrames);
+        } else {
+          segment.revealFrame = midpoint;
+        }
+        visualEndAfter[index] = transEnd;
+        visualStartBefore[index + 1] = transStart;
       } else {
-        segment.revealFrame = cursor + segment.durationFrames;
+        if (segment.transitionAfterFrames > 0) {
+          const r = getRevealRatio(segment.transitionAfterStyle);
+          segment.revealFrame =
+            cursor +
+            segment.durationFrames -
+            segment.transitionAfterFrames +
+            Math.round(r * segment.transitionAfterFrames);
+        } else {
+          segment.revealFrame = cursor + segment.durationFrames;
+        }
+        visualEndAfter[index] = cursor + segment.durationFrames;
+        visualStartBefore[index + 1] = cursor + segment.durationFrames - segment.transitionAfterFrames;
       }
     } else {
       segment.revealFrame = null;
+      visualEndAfter[index] = cursor + segment.durationFrames;
+      if (next) {
+        visualStartBefore[index + 1] = cursor + segment.durationFrames + segment.blackAfterFrames;
+      }
     }
-    cursor += segment.durationFrames - segment.transitionAfterFrames + segment.blackAfterFrames;
 
-    const introEnd = index === 0 ? getIntroFrames(playlist.intro, segment.durationFrames, fps) : 0;
+    segment.visualDurationFrames = Math.max(1, visualEndAfter[index] - segVisualStart);
+    const mediaOffset = segVisualStart - segment.startFrame;
+    if (mediaOffset > 0 && segment.overlays.length > 0) {
+      segment.overlays = segment.overlays.flatMap(ov => {
+        const from = Math.max(0, ov.from - mediaOffset);
+        const to = Math.min(segment.visualDurationFrames, ov.to - mediaOffset);
+        return from < to ? [{ ...ov, from, to }] : [];
+      });
+    }
+
+    prevStepOverlap = next && segment.blackAfterFrames === 0 ? segment.stepOverlapFrames : 0;
+    cursor += segment.durationFrames - segment.stepOverlapFrames + segment.blackAfterFrames;
+
+    const introEnd = index === 0 ? getIntroFrames(playlist.intro, segment.visualDurationFrames, fps) : 0;
     const outgoingEffectFrames = Math.max(segment.transitionAfterFrames, Math.ceil(segment.overlayAfterFrames / 2));
     const outro = !next ? playlist.outro : null;
     if (outro?.enabled && outro.text.trim()) {
-      const to = segment.durationFrames - Math.round(outro.clear_tail * fps);
+      const to = segment.visualDurationFrames - Math.round(outro.clear_tail * fps);
       const from = Math.max(introEnd, to - Math.max(1, Math.round(outro.duration * fps)));
       if (from < to) segment.outro = { from, to, outro };
     }
     const warning = next && next.songIndex !== segment.songIndex ? next.song.incoming_warning : null;
     if (warning?.text.trim()) {
-      const to = segment.durationFrames - outgoingEffectFrames;
+      const to = segment.visualDurationFrames - outgoingEffectFrames;
       const from = Math.max(introEnd, to - Math.max(1, Math.round(warning.duration * fps)));
       if (from < to) segment.warning = { from, to, warning };
     }
     if (segment.clipIndex === 0 && introEnd === 0 && resolveIncomingStyle(segment.song, playlist) === 'lyric_glow') {
       const seconds = segment.song.lyric_glow_return ?? LYRIC_GLOW_DEFAULT;
       const availableFrames = Math.min(
-        segment.durationFrames - outgoingEffectFrames - 1,
+        segment.visualDurationFrames - outgoingEffectFrames - 1,
         segment.outro?.from ?? Infinity,
         segment.warning?.from ?? Infinity,
       );

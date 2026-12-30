@@ -25,6 +25,7 @@ class Settings:
     _covers_dir: Optional[Path] = field(default=None, repr=False)
     _playlist_file: Optional[Path] = field(default=None, repr=False)
     _bili_cookies_file: Optional[Path] = field(default=None, repr=False)
+    bundled_renderer_dir: Optional[Path] = field(default_factory=lambda: _env_path("MRV_BUNDLED_RENDERER_DIR"))
 
     web_port: int = field(default_factory=lambda: int(os.environ.get("MRV_WEB_PORT", "8022")))
     studio_port: int = field(default_factory=lambda: int(os.environ.get("MRV_STUDIO_PORT", "3022")))

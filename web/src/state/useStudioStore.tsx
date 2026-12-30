@@ -64,6 +64,7 @@ import {
   type HudStyleParams,
   type CandidatePlatform,
   type EffectiveSourceMode,
+  type IndexOrder,
   type IntroBgMode,
   type LyricLine,
   type MediaSourceMode,
@@ -112,6 +113,7 @@ function workspaceStorageKey(projectId: unknown) {
 const EMPTY_PLAYLIST: PlaylistConfig = {
   output_sequence_name: '',
   fps: 60,
+  index_order: 'asc',
   resolution: { width: 1920, height: 1080 },
   intro: {
     enabled: false,
@@ -406,6 +408,8 @@ export interface StudioStoreContextValue {
   activeClips: SongClip[];
   activeClip: SongClip | null;
   activeMediaUrl: string;
+  activeAudioUrl: string;
+  activePlaybackUrl: string;
   activeSourceMode: EffectiveSourceMode;
   totalDurationStr: string;
   readyCount: number;
@@ -428,7 +432,7 @@ export interface StudioStoreContextValue {
   dismissToast: () => void;
   notify: (message: string, kind?: 'info' | 'success') => void;
   notifyError: (message: string, opts?: { persistent?: boolean; showRetry?: boolean }) => void;
-  videoRef: RefObject<HTMLVideoElement | null>;
+  videoRef: RefObject<HTMLMediaElement | null>;
   selectSong: (idx: number, clipIdx?: number) => void;
   selectIntro: () => void;
   stepTrack: (delta: number) => void;
@@ -449,11 +453,14 @@ export interface StudioStoreContextValue {
   nudgeTrim: (which: 'in' | 'out', delta: number) => void;
   setScrubPoint: (which: 'in' | 'out', sec: number) => void;
   setSequenceClipPoint: (songIndex: number, clipIndex: number, edge: 'in' | 'out', seconds: number) => void;
+  setSongAudioOverlap: (songIndex: number, overlapSec: number | null, clipIndex?: number) => void;
+  setSongAudioFade: (songIndex: number, edge: 'in' | 'out', seconds: number | null, clipIndex?: number) => void;
   setClipReason: (text: string) => void;
   setClipReasonMode: (mode: ReasonMode) => void;
   setClipReasonTiming: (pIdx: number, val: number) => void;
   stampClipReasonTiming: (pIdx: number) => void;
   onVideoLoaded: () => void;
+  setFallbackDuration: (sec: number) => void;
   onVideoTimeUpdate: () => void;
   onFxTimeUpdate: (seconds: number) => void;
   onVideoPlayState: (playing: boolean) => void;
@@ -482,6 +489,7 @@ export interface StudioStoreContextValue {
     opts?: { recalc?: boolean },
   ) => void;
   setIntroBgMode: (mode: IntroBgMode) => void;
+  setIndexOrder: (order: IndexOrder) => void;
   updateGlobalTransition: (patch: Partial<PlaylistConfig['transition']>) => void;
   updateOutro: (patch: Partial<NonNullable<PlaylistConfig['outro']>>) => void;
   updateClipOverlays: (update: (layers: NonNullable<SongClip['overlays']>) => NonNullable<SongClip['overlays']>) => void;
@@ -639,7 +647,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   });
   const [savingAgentCfg, setSavingAgentCfg] = useState(false);
 
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoRef = useRef<HTMLMediaElement | null>(null);
   const playlistRef = useRef(playlist);
   const savedPlaylistRef = useRef<PlaylistConfig | null>(null);
   const playlistRevisionRef = useRef<string | undefined>(undefined);
@@ -1142,14 +1150,26 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (mediaSyncPending || !activeSong) {
       return '';
     }
-    if (isPublicDemo && (activeSong.file_path || activeSong.audio_path)) {
-      return demoAssetUrl(activeSong.file_path || activeSong.audio_path);
+    if (isPublicDemo) {
+      return activeSong.file_path ? demoAssetUrl(activeSong.file_path) : '';
     }
     if (!activeSong.has_file && !activeSong.has_normalized) {
       return '';
     }
     return `/api/media/${activeIdx}?v=${mediaVersion}`;
   }, [mediaSyncPending, activeSong, activeIdx, mediaVersion]);
+
+  const activeAudioUrl = useMemo(() => {
+    if (mediaSyncPending || !activeSong || !activeSong.has_audio) {
+      return '';
+    }
+    if (isPublicDemo) {
+      return demoAssetUrl(activeSong.audio_path);
+    }
+    return `/api/audio/${activeIdx}?v=${mediaVersion}`;
+  }, [mediaSyncPending, activeSong, activeIdx, mediaVersion]);
+
+  const activePlaybackUrl = activeMediaUrl || activeAudioUrl;
 
   const activeSourceMode = useMemo(() => getEffectiveSourceMode(activeSong), [activeSong]);
 
@@ -1430,6 +1450,56 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     updateSongAt(songIndex, current => applyClipsToSong(current, updated));
   }, [formatClipSec, updateSongAt]);
 
+  const setSongAudioOverlap = useCallback((
+    songIndex: number, overlapSec: number | null, clipIndex?: number,
+  ) => {
+    const song = playlistRef.current.songs[songIndex];
+    if (!song) return;
+    const normalized = overlapSec !== null && Number.isFinite(overlapSec) && overlapSec > 0.005
+      ? Math.round(Math.min(30, overlapSec) * 100) / 100
+      : null;
+    if (clipIndex !== undefined && clipIndex > 0) {
+      const clips = getEffectiveClips(song);
+      if (clipIndex >= clips.length) return;
+      const prevClip = typeof clips[clipIndex].audio_overlap === 'number' && clips[clipIndex].audio_overlap > 0.005
+        ? Math.round(clips[clipIndex].audio_overlap * 100) / 100
+        : null;
+      if (prevClip === normalized) return;
+      const updated = clips.map((item, i) => (i === clipIndex ? { ...item, audio_overlap: normalized } : item));
+      updateSongAt(songIndex, current => applyClipsToSong(current, updated));
+      return;
+    }
+    const prev = typeof song.audio_overlap === 'number' && song.audio_overlap > 0.005
+      ? Math.round(song.audio_overlap * 100) / 100
+      : null;
+    if (prev === normalized) return;
+    updateSongAt(songIndex, current => ({ ...current, audio_overlap: normalized }));
+  }, [updateSongAt]);
+
+  const setSongAudioFade = useCallback((
+    songIndex: number, edge: 'in' | 'out', seconds: number | null, clipIndex?: number,
+  ) => {
+    const song = playlistRef.current.songs[songIndex];
+    if (!song) return;
+    const field = edge === 'in' ? 'audio_fade_in' : 'audio_fade_out';
+    const normalized = seconds !== null && Number.isFinite(seconds)
+      ? Math.round(Math.max(0, Math.min(15, seconds)) * 100) / 100
+      : null;
+    const clips = getEffectiveClips(song);
+    if (clipIndex !== undefined && clips.length > 1 && clipIndex < clips.length) {
+      const prevClip = typeof clips[clipIndex][field] === 'number'
+        ? Math.round((clips[clipIndex][field] as number) * 100) / 100
+        : null;
+      if (prevClip === normalized) return;
+      const updated = clips.map((item, i) => (i === clipIndex ? { ...item, [field]: normalized } : item));
+      updateSongAt(songIndex, current => applyClipsToSong(current, updated));
+      return;
+    }
+    const prev = typeof song[field] === 'number' ? Math.round(song[field] * 100) / 100 : null;
+    if (prev === normalized) return;
+    updateSongAt(songIndex, current => ({ ...current, [field]: normalized }));
+  }, [updateSongAt]);
+
   const setScrubPoint = useCallback(
     (which: 'in' | 'out', sec: number) => {
       let targetSeek = sec;
@@ -1521,6 +1591,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setTrimCurrentSec(v.currentTime || 0);
     }
   }, [activeClip]);
+
+  const setFallbackDuration = useCallback((sec: number) => {
+    if (!Number.isFinite(sec) || sec <= 0) return;
+    setTrimTotalSec((prev) => (prev > 0 ? prev : sec));
+  }, []);
 
   const onVideoTimeUpdate = useCallback(() => {
     const v = videoRef.current;
@@ -2131,6 +2206,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       updateIntroField({ bg_mode: mode });
     },
     [updateIntroField],
+  );
+
+  const setIndexOrder = useCallback(
+    (order: IndexOrder) => {
+      commitPlaylist({ ...playlistRef.current, index_order: order }, true);
+    },
+    [commitPlaylist],
   );
 
   const updateGlobalTransition = useCallback(
@@ -3089,6 +3171,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     activeClips,
     activeClip,
     activeMediaUrl,
+    activeAudioUrl,
+    activePlaybackUrl,
     activeSourceMode,
     totalDurationStr,
     readyCount,
@@ -3132,11 +3216,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     nudgeTrim,
     setScrubPoint,
     setSequenceClipPoint,
+    setSongAudioOverlap,
+    setSongAudioFade,
     setClipReason,
     setClipReasonMode,
     setClipReasonTiming,
     stampClipReasonTiming,
     onVideoLoaded,
+    setFallbackDuration,
     onVideoTimeUpdate,
     onFxTimeUpdate: setTrimCurrentSec,
     onVideoPlayState,
@@ -3162,6 +3249,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     toggleVisualModifier,
     updateIntroField,
     setIntroBgMode,
+    setIndexOrder,
     updateGlobalTransition,
     updateOutro,
     updateClipOverlays,
@@ -3242,6 +3330,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     activeClips,
     activeClip,
     activeMediaUrl,
+    activeAudioUrl,
+    activePlaybackUrl,
     activeSourceMode,
     totalDurationStr,
     readyCount,
@@ -3281,11 +3371,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     nudgeTrim,
     setScrubPoint,
     setSequenceClipPoint,
+    setSongAudioOverlap,
+    setSongAudioFade,
     setClipReason,
     setClipReasonMode,
     setClipReasonTiming,
     stampClipReasonTiming,
     onVideoLoaded,
+    setFallbackDuration,
     onVideoTimeUpdate,
     setTrimCurrentSec,
     onVideoPlayState,
@@ -3311,6 +3404,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     toggleVisualModifier,
     updateIntroField,
     setIntroBgMode,
+    setIndexOrder,
     updateGlobalTransition,
     updateOutro,
     updateClipOverlays,

@@ -672,86 +672,200 @@ body:has(.shell[data-workstation3d]),
   margin-block-end: 12px;
 }
 
-/* Batch Account Readiness Strip */
-.batch-status-strip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  margin-bottom: 8px;
-  padding: 5px 8px;
-  border: 1px solid var(--dock-border);
-  border-radius: 8px;
-  background: var(--dock-key-bg);
-}
-
-.batch-status-pill {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--dock-ink-dim);
-}
-
-.workbench-drawer.tools-menu .tools-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  align-items: start;
-}
-
-@media (max-width: 460px) {
-  .workbench-drawer.tools-menu .tools-columns {
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
-}
-
-.workbench-drawer.tools-menu .tools-col {
-  min-width: 0;
+/* Batch & Connections 3-tier drawer layout */
+.workbench-drawer.tools-menu .batch-section {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  margin-top: 9px;
 }
 
 .workbench-drawer.tools-menu .tools-section-label {
-  padding: 4px 2px 2px;
+  padding: 0 2px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--dock-ink-dim);
 }
 
-.workbench-drawer.tools-menu .tools-item {
+.workbench-drawer.tools-menu .batch-hero-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.workbench-drawer.tools-menu .batch-hero-card {
   width: 100%;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 10px;
-  margin-bottom: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 9px 10px;
   border: 1px solid var(--dock-border);
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--dock-key-bg);
   color: var(--dock-ink);
-  font-size: 12px;
-  font-weight: 500;
+  text-align: left;
   transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), border-color 120ms ease, background-color 120ms ease;
 }
 
-.workbench-drawer.tools-menu .tools-item:hover:not(:disabled) {
+.workbench-drawer.tools-menu .batch-hero-card.is-full {
+  grid-column: 1 / -1;
+}
+
+.workbench-drawer.tools-menu .batch-hero-card.is-accent {
+  border-color: color-mix(in srgb, var(--accent, #f97316) 42%, var(--dock-border));
+  background: color-mix(in srgb, var(--accent, #f97316) 8%, var(--dock-key-bg));
+}
+
+.workbench-drawer.tools-menu .batch-hero-card:hover:not(:disabled) {
   border-color: var(--outer-island-border-strong);
   background: var(--dock-key-hover);
 }
 
-.workbench-drawer.tools-menu .tools-item:active:not(:disabled) {
+.workbench-drawer.tools-menu .batch-hero-card.is-accent:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent, #f97316) 68%, var(--dock-border));
+  background: color-mix(in srgb, var(--accent, #f97316) 13%, var(--dock-key-bg));
+}
+
+.workbench-drawer.tools-menu .batch-hero-card:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.workbench-drawer.tools-menu .batch-hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.workbench-drawer.tools-menu .batch-hero-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dock-ink);
+  min-width: 0;
+}
+
+.workbench-drawer.tools-menu .batch-hero-desc {
+  font-size: 10.5px;
+  color: var(--dock-ink-dim);
+  line-height: 1.3;
+}
+
+.workbench-drawer.tools-menu .batch-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.workbench-drawer.tools-menu .batch-step-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 7px 9px;
+  border: 1px solid var(--dock-border);
+  border-radius: 8px;
+  background: var(--dock-key-bg);
+  color: var(--dock-ink);
+  text-align: left;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), border-color 120ms ease, background-color 120ms ease;
+}
+
+.workbench-drawer.tools-menu .batch-step-card:hover:not(:disabled) {
+  border-color: var(--outer-island-border-strong);
+  background: var(--dock-key-hover);
+}
+
+.workbench-drawer.tools-menu .batch-step-card:active:not(:disabled) {
   transform: scale(0.98);
+}
+
+.workbench-drawer.tools-menu .batch-step-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--dock-ink-dim);
+}
+
+.workbench-drawer.tools-menu .batch-step-num {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.72;
+}
+
+.workbench-drawer.tools-menu .batch-step-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dock-ink);
+}
+
+.workbench-drawer.tools-menu .batch-step-meta {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--dock-ink-dim);
+}
+
+.workbench-drawer.tools-menu .batch-step-meta.is-ready,
+.workbench-drawer.tools-menu .tools-tag.is-ready {
+  color: var(--led-green);
+}
+
+.workbench-drawer.tools-menu .batch-step-meta.is-pending,
+.workbench-drawer.tools-menu .tools-tag.is-pending {
+  color: var(--accent, #f97316);
+}
+
+.workbench-drawer.tools-menu .batch-conn-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.workbench-drawer.tools-menu .batch-conn-key {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--dock-border);
+  border-radius: 8px;
+  background: var(--dock-key-bg);
+  color: var(--dock-ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), border-color 120ms ease, background-color 120ms ease;
+}
+
+.workbench-drawer.tools-menu .batch-conn-key:hover:not(:disabled) {
+  border-color: var(--outer-island-border-strong);
+  background: var(--dock-key-hover);
+}
+
+.workbench-drawer.tools-menu .batch-conn-key:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (max-width: 460px) {
+  .workbench-drawer.tools-menu .batch-hero-grid,
+  .workbench-drawer.tools-menu .batch-steps-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .workbench-drawer.tools-menu .batch-conn-grid {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .workbench-drawer.tools-menu .tools-tag {
@@ -765,14 +879,8 @@ body:has(.shell[data-workstation3d]),
   flex-shrink: 0;
 }
 
-.workbench-drawer.tools-menu .tools-sep {
-  height: 1px;
-  margin-block: 6px;
-  background: var(--dock-divider);
-}
-
 .tools-status-msg {
-  padding: 4px 2px;
+  padding: 2px 2px 0;
   font-size: 11px;
   color: var(--led-green);
 }

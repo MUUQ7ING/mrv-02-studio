@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
+import stat
 import threading
 from pathlib import Path
 from typing import Optional
@@ -23,6 +25,74 @@ CLEANABLE_MEDIA_DIRS = ("raw", "processed", "audio", "covers", "lyrics")
 PROJECT_ID_PATTERN = re.compile(r"default|[a-f0-9]{32}")
 
 playlist_lock = threading.RLock()
+
+_BEAT_SUMMARY_CACHE_LOCK = threading.Lock()
+_BEAT_SUMMARY_CACHE: dict[str, tuple[tuple[int, int, int], dict]] = {}
+_BEAT_SUMMARY_CACHE_MAX = 2048
+_EMPTY_BEAT_SUMMARY = {
+    "detected_bpm": None,
+    "camelot_key": "",
+    "musical_key": "",
+}
+
+
+def _read_beat_summary(rel_or_abs: str) -> dict:
+    """Read BPM and musical/Camelot key from a beat map JSON with stat-based caching."""
+    if not rel_or_abs:
+        return _EMPTY_BEAT_SUMMARY
+    path = resolve_path(rel_or_abs)
+    if not path:
+        return _EMPTY_BEAT_SUMMARY
+    try:
+        st = os.stat(path)
+    except OSError:
+        return _EMPTY_BEAT_SUMMARY
+    if not stat.S_ISREG(st.st_mode):
+        return _EMPTY_BEAT_SUMMARY
+    stat_key = (st.st_ino, st.st_mtime_ns, st.st_size)
+
+    with _BEAT_SUMMARY_CACHE_LOCK:
+        cached = _BEAT_SUMMARY_CACHE.get(path)
+        if cached is not None and cached[0] == stat_key:
+            return cached[1]
+
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return _EMPTY_BEAT_SUMMARY
+
+    if not isinstance(payload, dict):
+        return _EMPTY_BEAT_SUMMARY
+
+    raw_bpm = payload.get("bpm")
+    detected_bpm = (
+        float(raw_bpm)
+        if isinstance(raw_bpm, (int, float))
+        and not isinstance(raw_bpm, bool)
+        and math.isfinite(raw_bpm)
+        and raw_bpm > 0
+        else None
+    )
+    camelot_key = ""
+    musical_key = ""
+    key_obj = payload.get("key")
+    if isinstance(key_obj, dict):
+        camelot_key = str(key_obj.get("camelot") or "").strip()
+        tonic = str(key_obj.get("tonic") or "").strip()
+        mode = str(key_obj.get("mode") or "").strip()
+        if tonic and mode:
+            musical_key = f"{tonic} {mode}"
+
+    summary = {
+        "detected_bpm": detected_bpm,
+        "camelot_key": camelot_key,
+        "musical_key": musical_key,
+    }
+    with _BEAT_SUMMARY_CACHE_LOCK:
+        if len(_BEAT_SUMMARY_CACHE) >= _BEAT_SUMMARY_CACHE_MAX and path not in _BEAT_SUMMARY_CACHE:
+            _BEAT_SUMMARY_CACHE.clear()
+        _BEAT_SUMMARY_CACHE[path] = (stat_key, summary)
+    return summary
 
 
 class PlaylistConflict(ValueError):
@@ -82,6 +152,10 @@ def playlist_snapshot() -> dict:
             song[f"has_{field}"] = file_exists(song[f"{field}_path"])
         for field in ("file", "audio"):
             song[f"{field}_size_mb"] = file_size_mb(song[f"{field}_path"]) if song[f"has_{field}"] else 0
+        beat_summary = _read_beat_summary(song["beat_path"]) if song["has_beat"] else _EMPTY_BEAT_SUMMARY
+        song["detected_bpm"] = beat_summary["detected_bpm"]
+        song["camelot_key"] = beat_summary["camelot_key"]
+        song["musical_key"] = beat_summary["musical_key"]
     data["revision"] = revision
     return data
 

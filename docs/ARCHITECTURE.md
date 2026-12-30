@@ -11,9 +11,9 @@ MRV-02 enforces strict unidirectional layering verified automatically on every t
 1. **Composition Entry (`server.py`)**: Thin ASGI assembly only (`create_app`, ≤120 lines, forbidden from importing `subprocess`, `shutil`, or `tempfile`).
 2. **HTTP & SSE Gateway (`api/`)**: Domain-split FastAPI routers (`playlist`, `projects`, `media`, `lyrics`, `sources`, `download`, `render`, `system`) + fail-closed loopback/LAN authentication middleware (`api/access.py`). Routers are AST-blocked from importing `subprocess` or `shutil` directly.
 3. **Domain Services (`backend/`)**: Schema validation, optimistic concurrency, media/DSP processing, MIR beat/lyric analysis, API-only multimodal scouting, and task execution.
-4. **Deterministic Render Engine (`remotion/src/`)**: Frame-addressed React/TypeScript video composition shared verbatim between live browser `<Player>` previews and headless 1080p 60 fps MP4 exports.
-5. **Interactive Workstation (`web/src/`)**: React 19 + Vite workspace with isolated 60 fps external stores, procedural WebGL2 3D chassis projection, and static CC0 demo replay (`web/src/api/publicDemo.ts`).
-6. **Optional Offline Desktop Shell (`desktop/`)**: Electron wrapper enforcing four-directory separation (`MRV_APP_DIR` read-only vs. `MRV_DATA_DIR`, `MRV_CONFIG_DIR`, `MRV_CACHE_DIR` writable—verified under `chmod 0o555` in CI).
+4. **Deterministic Render Engine (`remotion/src/`)**: Frame-addressed React/TypeScript video composition shared verbatim between live browser `<Player>` previews and headless 1080p 60 fps MP4 exports, including a deterministic procedural fluid cover backdrop (`FluidBackdrop.tsx`), real-time A/B dual-track audio overlap mixing, and ascending/descending track numbering.
+5. **Interactive Workstation (`web/src/`)**: React 19 + Vite workspace with explicit CSS `@layer` cascade ordering, isolated 60 fps external stores, Track Rack Camelot/BPM harmonic highlights, pure-audio waveform trimming, compact 1T/2T NLE sequence lanes, installed system font selection (`GET /api/fonts`), procedural WebGL2 3D chassis projection, and static CC0 demo replay (`web/src/api/publicDemo.ts`).
+6. **Optional Offline Desktop Shell (`desktop/`)**: Electron wrapper for macOS and no-install Windows portable folders (`build:win-portable`), enforcing four-directory separation (`MRV_APP_DIR` read-only vs. `MRV_DATA_DIR`, `MRV_CONFIG_DIR`, `MRV_CACHE_DIR` writable—verified under `chmod 0o555` in CI).
 
 ---
 
@@ -22,7 +22,7 @@ MRV-02 enforces strict unidirectional layering verified automatically on every t
 `backend/schema.py` is the sole truth source for timeline configuration:
 
 - **Validation Invariants**: Pydantic v2 models enforce `allow_inf_nan=False`, bounded numeric domains, regex-validated relative asset paths, cross-field `@model_validator` rules, and deterministic UUID5 `song_id` derivation.
-- **Runtime Field Stripping**: Derived status flags (`RUNTIME_SONG_FIELDS`, such as `has_file`, `has_audio`, `has_beat`) are injected dynamically on `GET /api/playlist` and stripped unconditionally before persistence.
+- **Runtime Field Stripping**: Derived status flags and harmonic telemetry (`RUNTIME_SONG_FIELDS`, such as `has_file`, `has_audio`, `has_beat`, `detected_bpm`, `camelot_key`, `musical_key`) are injected dynamically on `GET /api/playlist` and stripped unconditionally before persistence.
 - **Codegen Sync**: `scripts/export_types.py` generates synchronized TypeScript definitions into `web/src/types/generated.ts` and `remotion/src/types/generated.ts`. CI runs `export_types.py --check` to prevent drift.
 
 ---
@@ -67,7 +67,7 @@ sequenceDiagram
     Note over WebAudio: Backward seek keeps Web Audio context alive to prevent playback drift
 ```
 
-- **Why Uncompressed PCM WAV?** Encoded AAC streams carry ~21 ms encoder priming padding, causing audible clicks and phase shifts at sample-accurate DJ crossfades. Pre-rendering Cytomic SVF filter sweeps, 160 Hz Linkwitz-Riley 2nd-order bass swaps, and BPM-synced echo tails into 48 kHz stereo PCM WAV eliminates codec priming drift.
+- **Why Uncompressed PCM WAV + Dual-Track Overlap?** Encoded AAC streams carry ~21 ms encoder priming padding, causing audible clicks and phase shifts at sample-accurate DJ crossfades. Pre-rendering Cytomic SVF filter sweeps, 160 Hz Linkwitz-Riley 2nd-order bass swaps, and BPM-synced echo tails into 48 kHz stereo PCM WAV eliminates codec priming drift; when a junction enables explicit `audio_overlap > 0`, the WAV bridge is bypassed in favor of frame-accurate A/B dual-track mixing with configurable per-song / per-clip `audio_fade_in` and `audio_fade_out` ramps.
 - **Automated Junction QA**: `scripts/qa_junctions.py` replicates the Remotion transition reveal timeline math, computes beat-frame deltas (`deltaA / deltaB`), and renders `-6f..+6f` contact strips for regression inspection.
 
 ---

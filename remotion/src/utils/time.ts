@@ -1,6 +1,7 @@
 import { staticFile } from 'remotion';
 
 export { parseTime } from './clipTime';
+export { formatTrackIndex, resolveDisplayIndex, type IndexOrder } from './indexOrder';
 
 export function pad2(n: number): string {
   return n < 10 ? `0${n}` : String(n);

@@ -4,7 +4,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [架构文档](docs/ARCHITECTURE.md) · [压测与评测](docs/BENCHMARKS.md) · [使用指南](docs/USER_GUIDE.md)
 
-[![CI](https://img.shields.io/badge/Tests-169%20pytest%20%2B%2011%20AST%20Guards-22c55e)](#压测与验证指标)
+[![CI](https://img.shields.io/badge/Tests-190%2B%20pytest%20%2B%2012%20AST%20Guards-22c55e)](#压测与验证指标)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-ff5e2b)](https://muuq7ing.github.io/mrv-02-studio/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab)](#快速开始)
@@ -64,11 +64,11 @@
 - **三端单源契约与本地并发一致性（`backend/schema.py`、`backend/playlist_service.py`）**
   由一份 Pydantic v2 Schema（禁用 `inf/nan`、确定性 UUID5 `song_id`）自动向 `web/` 与 `remotion/` 生成 TypeScript 类型并在 CI 校验。状态保存采用 canonical SHA-256 `revision` 乐观锁（冲突返 409 细粒度合并）、业务键防异步回写覆盖、原子 `fsync + os.replace` 写入、跨项目引用计数媒体回收、磁盘 LRU 清理、默认 fail-closed 本地/局域网令牌鉴权、SSRF 校验及流式上传限制。
 
-- **48 kHz PCM WAV 混音与帧级确定性渲染（`backend/audio_transitions.py`、`remotion/src/`）**
-  跨曲音频过渡（低频互换、对数扫频、节拍回声）预渲染为无压缩 48 kHz PCM WAV 桥段，消除 AAC ~21 ms priming 导致的切点爆音与相位偏移。浏览器 `<Player>` 实时预览与离线 1080p 60 fps MP4 导出共用同一套确定性 Remotion 渲染树（AST 规则全量禁止 `Math.random` / `Date.now`，并内置 30 秒滑窗共享 FFT 缓存）。
+- **48 kHz PCM WAV 混音、A/B 双轨 NLE 时间轴与帧级确定性渲染（`backend/audio_transitions.py`、`remotion/src/`）**
+  同时支持预渲染 48 kHz PCM WAV 跨曲桥段（`bass_swap`、`filter_sweep`、`echo_out`，消除 AAC ~21 ms priming 切点偏移）与实时 A/B 双轨音频重叠混音（Song / Clip 级 `audio_overlap`、`audio_fade_in/out`），搭配统一 60 px 高度的 1T/2T 紧凑时间轴（时间码标尺、锁定比例拖拽、边缘裁剪与淡入淡出手柄、交接区一键试听）。浏览器 `<Player>` 预览与离线 1080p 60 fps MP4 导出共用同一套确定性 Remotion 渲染树（AST 规则全量禁止 `Math.random` / `Date.now`，内置 30 秒滑窗共享 FFT 缓存，并为无 MV 曲目提供确定性 Apple Music 风格流体封面背景舞台）。
 
-- **硬件控制台风格交互（`docs/UI_WORKSTATION_SPEC.md`）**
-  受 Braun 与 Teenage Engineering 音频硬件启发，将按钮层级、英文硬件短标与中文悬浮提示沉淀为文档规范，并在 CI 中通过自动化规则持续校验。
+- **硬件控制台交互体验与免安装便携桌面版（`docs/UI_WORKSTATION_SPEC.md`、`desktop/`）**
+  受 Braun 与 Teenage Engineering 音频硬件启发，提供 Track Rack 实时 BPM / Camelot 谐波兼容高亮、纯音频流式波形剪辑、全系统字体选择器（`GET /api/fonts`）覆盖 HUD 与双语歌词、歌单正序/倒序编号切换、Vite CSS `@layer` 级联顺序守卫，以及 macOS 与 Windows 免安装便携桌面打包（`build:win-portable`）。
 
 ---
 
@@ -122,7 +122,7 @@ flowchart TB
 | 维度 | 实测结果 | 验证方式 / 来源 |
 | --- | --- | --- |
 | **自动化测试** | **169 条快速 pytest 全部通过**（含 Playwright E2E 共 250+ 条） | `.venv/bin/pytest -v -m "not slow" --ignore=tests/test_frontend_e2e.py` |
-| **静态架构守卫** | **11 条 AST / 正则规则**（分层隔离、`remotion/src/` 全量确定性、UI 规范、只读应用目录隔离） | `.venv/bin/pytest -v tests/test_architecture_rules.py` |
+| **静态架构守卫** | **12 条 AST / 正则规则**（分层隔离、`remotion/src/` 全量确定性、CSS `@layer` 级联顺序、UI 规范、只读应用目录隔离） | `.venv/bin/pytest -v tests/test_architecture_rules.py` |
 | **并发与任务持久性** *（本机实测）* | **0 丢更新**（OCC `442.3 ops/s`）· **`28.8k jobs/s`** 单进程 SQLite WAL 入队 · **`0.92 ms`** 崩溃恢复 · 20 路 SSE 订阅 **0 丢消息**（P95 `0.138 ms`） | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
 | **48 kHz PCM WAV 混音** *（本机实测）* | 3 段交接冷渲染 **`720 ms`** · 内容寻址缓存命中 **`0.71 ms`**（`256 MB` LRU） | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
 | **轨道 A：Director 评测** *（Live `deepseek-chat`，18 歌单）* | Pure LLM `5.6%` Schema / `0%` 对拍（P95 `14,241f`）→ **Hybrid `100%` Schema & QA（P95 `1f = 16.7 ms`）**，Camelot **`67.2% → 98.0%`**，`168` 处回吸附，**`$0.00236 / 歌单`** | [docs/BENCHMARKS.md](docs/BENCHMARKS.md#2-track-a--playlist-director-agent-live-api--deepseek-deepseek-chat--18-scenarios) |

@@ -14,8 +14,11 @@ import {
 } from '../../../remotion/src/utils/hudStyle';
 import type { HudStyleParams } from '../types/studio';
 import { buildHudPreset, hasHudOverride, parseHudPreset, type HudDraft, type HudScope } from '../state/hudPreset';
+import { formatTrackIndex, resolveDisplayIndex } from '../../../remotion/src/utils/indexOrder';
 import { useStudioStore } from '../state/useStudioStore';
 import { downloadJsonFile, useFloatingPanel } from './useFloatingPanel';
+import { isPublicDemo } from '../api/publicDemo';
+import { FontPicker } from './ui/FontPicker';
 import { RotaryKnob } from './ui/RotaryKnob';
 import { TactileButton } from './ui/TactileButton';
 import '../styles/fx-companion.css';
@@ -248,7 +251,7 @@ export function HudCompanion({
             <span className="fx-companion-count">
               {effectiveScope === 'global'
                 ? 'GLOBAL'
-                : `#${String(activeIdx + 1).padStart(2, '0')} ${songHasOverride ? 'OVR' : 'INH'}`}
+                : `#${formatTrackIndex(resolveDisplayIndex(activeIdx, playlist.songs.length, playlist.index_order, activeSong?.display_index))} ${songHasOverride ? 'OVR' : 'INH'}`}
             </span>
             {onTogglePin && (
               <button
@@ -387,14 +390,21 @@ export function HudCompanion({
                       key={opt.value}
                       size="sm"
                       className="fx-mod-chip hud-chip"
-                      active={current.font_preset === opt.value}
+                      active={!current.font_family && current.font_preset === opt.value}
                       data-testid={`hud-font-${opt.value}`}
-                      onClick={() => updateParams({ font_preset: opt.value })}
+                      onClick={() => updateParams({ font_preset: opt.value, font_family: '' })}
                     >
                       {opt.label}
                     </TactileButton>
                   ))}
                 </div>
+                {!isPublicDemo && (
+                  <FontPicker
+                    value={current.font_family}
+                    fallbackLabel={HUD_FONT_OPTIONS.find(opt => opt.value === current.font_preset)?.label ?? ''}
+                    onChange={family => updateParams({ font_family: family })}
+                  />
+                )}
               </div>
 
               <div className="hud-option-group" role="group" aria-label="Copy box size">

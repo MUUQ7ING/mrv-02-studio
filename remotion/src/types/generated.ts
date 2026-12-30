@@ -72,6 +72,10 @@ export interface VisualParams {
   bg_blur?: number | null;
   bg_brightness?: number | null;
   bg_source?: number | null;
+  fluid_speed?: number | null;
+  fluid_react?: number | null;
+  fluid_saturation?: number | null;
+  fluid_brightness?: number | null;
   lyrics_x?: number | null;
   lyrics_y?: number | null;
   lyrics_scale?: number | null;
@@ -117,6 +121,7 @@ export interface HudStyleParams {
   bar_margin_bottom?: number | null;
   bar_border_opacity?: number | null;
   font_preset?: 'serif' | 'sans' | 'mono' | null;
+  font_family?: string | null;
   shadow_style?: 'soft' | 'strong' | 'glow' | 'outline' | 'none' | null;
   shadow_strength?: number | null;
   text_motion?: 'slide_up' | 'fade' | 'blur_in' | 'none' | null;
@@ -149,6 +154,9 @@ export interface SongClip {
   visual_modifiers?: string[] | null;
   visual_params?: VisualParams | null;
   overlays?: ClipOverlay[] | null;
+  audio_overlap?: number | null;
+  audio_fade_in?: number | null;
+  audio_fade_out?: number | null;
   [key: string]: unknown;
 }
 
@@ -196,6 +204,7 @@ export interface SongItem {
   incoming_black?: IncomingBlack | null;
   audio_fade_in?: number | null;
   audio_fade_out?: number | null;
+  audio_overlap?: number | null;
   display_index?: number | null;
   lyrics_path: string;
   lyrics_offset: number;
@@ -213,6 +222,7 @@ export interface PlaylistConfig {
   output_sequence_name: string;
   resolution: ResolutionConfig;
   fps: number;
+  index_order: 'asc' | 'desc';
   intro: IntroConfig;
   outro?: OutroConfig | null;
   transition: TransitionConfig;

@@ -128,9 +128,14 @@ def npm_cmd() -> str:
 
 
 def ensure_on_demand_renderer(prebuilt_dir: Path, env: dict[str, str]) -> Path:
-    """Install lightweight @remotion/renderer on-demand into writable config_dir (with CN mirror fallback)."""
+    """Use the renderer shipped with the app, else install it into writable config_dir (with CN mirror fallback)."""
+    package = Path("node_modules", "@remotion", "renderer", "package.json")
+    bundled_dir = settings.bundled_renderer_dir
+    if bundled_dir is not None and (bundled_dir / package).is_file():
+        return bundled_dir
+
     runtime_dir = settings.remotion_renderer_runtime_dir
-    marker = runtime_dir / "node_modules" / "@remotion" / "renderer" / "package.json"
+    marker = runtime_dir / package
     if marker.is_file():
         return runtime_dir
 
@@ -450,12 +455,24 @@ def start_render(output_name: Optional[str], grain: bool = False) -> bool:
     )
 
 
+def _kill_windows_tree(pid: int) -> None:
+    """Windows has no process groups to signal; taskkill also ends the browser and encoder a render started."""
+    subprocess.run(
+        ["taskkill", "/PID", str(pid), "/T", "/F"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=10,
+    )
+
+
 def _terminate_proc(proc: object, wait_timeout: float = 2.0) -> None:
     if proc is None or proc.poll() is not None:
         return
     try:
         used_killpg = False
-        if os.name != "nt":
+        if os.name == "nt":
+            _kill_windows_tree(proc.pid)
+        else:
             pid = getattr(proc, "pid", None)
             if isinstance(pid, int):
                 try:
@@ -491,7 +508,7 @@ def cancel_render() -> dict:
         if os.name != "nt":
             os.killpg(proc.pid, signal.SIGTERM)
         else:
-            proc.terminate()
+            _kill_windows_tree(proc.pid)
     except Exception:
         try:
             proc.kill()

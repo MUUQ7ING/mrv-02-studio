@@ -130,6 +130,12 @@ export const HUD_MOTION_OPTIONS: Array<{ value: HudTextMotion; label: string }> 
 
 export const DEFAULT_HUD_FONT = HUD_FONT_FAMILIES.serif;
 
+/** CSS font stack: the chosen installed font first, then the preset for glyphs it lacks. */
+export function resolveFontFamily({ font_family, font_preset }: Pick<ResolvedHudParams, 'font_family' | 'font_preset'>): string {
+  const fallback = HUD_FONT_FAMILIES[font_preset] ?? DEFAULT_HUD_FONT;
+  return font_family ? `"${font_family}", ${fallback}` : fallback;
+}
+
 export type ResolvedHudParams = {
   [K in keyof HudStyleParams]-?: NonNullable<HudStyleParams[K]>;
 };
@@ -144,6 +150,7 @@ export const DEFAULT_HUD_PARAMS: ResolvedHudParams = {
   bar_margin_bottom: 24,
   bar_border_opacity: 22,
   font_preset: 'serif',
+  font_family: '',
   shadow_style: 'soft',
   shadow_strength: 100,
   text_motion: 'slide_up',
@@ -225,10 +232,13 @@ export function mergeHudParams(
   globalHud?: HudStyleParams | null,
   songHud?: HudStyleParams | null,
 ): ResolvedHudParams {
+  const own = cleanHudParams(songHud);
   const merged = {
     ...DEFAULT_HUD_PARAMS,
     ...cleanHudParams(globalHud),
-    ...cleanHudParams(songHud),
+    // A song that picked a preset of its own must not inherit the playlist's installed font on top of it.
+    ...(own.font_preset !== undefined && own.font_family === undefined ? { font_family: '' } : {}),
+    ...own,
   };
   return {
     layout: (merged.layout ?? DEFAULT_HUD_PARAMS.layout) as HudLayout,
@@ -240,6 +250,7 @@ export function mergeHudParams(
     bar_margin_bottom: clampNum(merged.bar_margin_bottom, hudNumericControls.bar_margin_bottom),
     bar_border_opacity: clampNum(merged.bar_border_opacity, hudNumericControls.bar_border_opacity),
     font_preset: (merged.font_preset ?? DEFAULT_HUD_PARAMS.font_preset) as HudFontPreset,
+    font_family: merged.font_family ?? '',
     shadow_style: (merged.shadow_style ?? DEFAULT_HUD_PARAMS.shadow_style) as HudShadowStyle,
     shadow_strength: clampNum(merged.shadow_strength, hudNumericControls.shadow_strength),
     text_motion: (merged.text_motion ?? DEFAULT_HUD_PARAMS.text_motion) as HudTextMotion,
@@ -357,7 +368,7 @@ export function resolveHudStyle(
     layout: params.layout,
     cardPreset: params.card_preset,
     textMotion: params.text_motion,
-    fontFamily: HUD_FONT_FAMILIES[params.font_preset] ?? DEFAULT_HUD_FONT,
+    fontFamily: resolveFontFamily(params),
     indexColor,
     indexFontSize: params.index_size,
     indexShadow: buildTextShadow(params.shadow_style, params.shadow_strength, isIndexBright, boost, false, false),

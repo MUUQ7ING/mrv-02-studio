@@ -4,7 +4,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Architecture](docs/ARCHITECTURE.md) · [Benchmarks & Evals](docs/BENCHMARKS.md) · [User Guide](docs/USER_GUIDE.md)
 
-[![CI](https://img.shields.io/badge/Tests-169%20pytest%20%2B%2011%20AST%20Guards-22c55e)](#benchmarks--verification)
+[![CI](https://img.shields.io/badge/Tests-190%2B%20pytest%20%2B%2012%20AST%20Guards-22c55e)](#benchmarks--verification)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-ff5e2b)](https://muuq7ing.github.io/mrv-02-studio/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab)](#quick-start)
@@ -64,11 +64,11 @@
 - **End-to-End Type Safety & Local Concurrency (`backend/schema.py`, `backend/playlist_service.py`)**
   A single Pydantic v2 schema (`allow_inf_nan=False`, deterministic UUID5 IDs) generates TypeScript types for both `web/` and `remotion/` via `scripts/export_types.py` (enforced in CI). Local edits use canonical SHA-256 `revision` optimistic locking (`409` rebase), business-key async writebacks to prevent lost updates, atomic `fsync + os.replace` writes, reference-counted media GC, disk LRU eviction, loopback/LAN token auth, SSRF DNS checks, and streaming upload validation.
 
-- **48 kHz PCM WAV DSP & Frame-Exact Rendering (`backend/audio_transitions.py`, `remotion/src/`)**
-  Audio transitions (`bass_swap`, `filter_sweep`, `echo_out`) are pre-rendered as uncompressed 48 kHz PCM WAV bridges to eliminate ~21 ms AAC priming drift at cut points. Both the in-browser Remotion `<Player>` and offline 1080p 60 fps MP4 exports share one deterministic React render tree (AST-guarded against `Math.random` / `Date.now` across `remotion/src/`, with 30 s windowed FFT caching).
+- **48 kHz PCM WAV DSP, Dual-Track NLE Timeline & Frame-Exact Rendering (`backend/audio_transitions.py`, `remotion/src/`)**
+  Supports both pre-rendered 48 kHz PCM WAV bridges (`bass_swap`, `filter_sweep`, `echo_out`, eliminating ~21 ms AAC priming drift) and real-time A/B dual-track audio overlap mixing (`audio_overlap`, per-clip `audio_fade_in/out`) in a compact 60 px 1T/2T NLE timeline with timecode ruler, locked-scale drag, and instant overlap audition. Both the browser `<Player>` and offline 1080p 60 fps MP4 exports share one deterministic React render tree (AST-guarded against `Math.random` / `Date.now` across `remotion/src/`, with 30 s windowed FFT caching and a deterministic Apple Music-style fluid cover backdrop for audio-only tracks).
 
-- **Tactile Hardware-Inspired Interface (`docs/UI_WORKSTATION_SPEC.md`)**
-  Inspired by Braun and Teenage Engineering studio consoles, with layout, labeling, and tooltip conventions checked automatically in CI.
+- **Tactile Hardware-Inspired Workbench & Portable Packaging (`docs/UI_WORKSTATION_SPEC.md`, `desktop/`)**
+  Inspired by Braun and Teenage Engineering consoles, featuring Track Rack Camelot/BPM harmonic compatibility highlights, pure-audio waveform trimming, system font discovery (`GET /api/fonts`) for HUD and lyrics, ascending/descending track numbering, CSS `@layer` cascade guards, and standalone macOS / no-install Windows portable bundles (`build:win-portable`).
 
 ---
 
@@ -122,7 +122,7 @@ Full methodology, live JSON/Markdown reports, and reproduction steps live in **[
 | Area | Measured Result | How to Verify |
 | --- | --- | --- |
 | **Test Suite** | **169 fast pytest cases passing** (250+ incl. Playwright E2E) | `.venv/bin/pytest -v -m "not slow" --ignore=tests/test_frontend_e2e.py` |
-| **Static Architecture Guards** | **11 AST / regex rules** (layer boundaries, determinism across `remotion/src/`, UI spec, read-only app isolation) | `.venv/bin/pytest -v tests/test_architecture_rules.py` |
+| **Static Architecture Guards** | **12 AST / regex rules** (layer boundaries, determinism across `remotion/src/`, CSS `@layer` order, UI spec, read-only app isolation) | `.venv/bin/pytest -v tests/test_architecture_rules.py` |
 | **Concurrency & Job Durability** *(local)* | **0 lost updates** (`442.3 ops/s` OCC) · **`28.8k jobs/s`** SQLite WAL enqueue · **`0.92 ms`** crash recovery · **0 dropped** across 20 SSE subscribers (`P95 0.138 ms`) | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
 | **48 kHz PCM WAV Transitions** *(local)* | 3 junctions cold render **`720 ms`** · content-addressed cache hit **`0.71 ms`** (`256 MB` LRU) | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
 | **Track A: Live Director Eval** *(`deepseek-chat`, 18 playlists)* | Pure LLM `5.6%` Schema / `0%` Beat-Align (`P95 14,241f`) → **Hybrid `100%` Schema & QA (`P95 1f = 16.7 ms`)**, Camelot **`67.2% → 98.0%`**, `168` snapped junctions, **`$0.00236 / playlist`** | [docs/BENCHMARKS.md](docs/BENCHMARKS.md#2-track-a--playlist-director-agent-live-api--deepseek-deepseek-chat--18-scenarios) |

@@ -272,8 +272,6 @@ const KineticLine: React.FC<KineticLineProps> = ({
               position: 'relative',
               display: 'inline-block',
               marginRight,
-              fontFamily:
-                '"Noto Serif SC", "Source Han Serif SC", "Songti SC", serif',
               fontSize: 42,
               fontWeight: 900,
               lineHeight: 1.35,
@@ -336,7 +334,6 @@ export const FlowLyricsStage: React.FC<FlowLyricsStageProps> = ({
           justifyContent: 'center',
           color: 'rgba(255, 255, 255, 0.45)',
           fontSize: 28,
-          fontFamily: '"Noto Serif SC", serif',
         }}
       >
         纯音乐 / 暂无歌词
@@ -495,8 +492,6 @@ export const FlowLyricsStage: React.FC<FlowLyricsStageProps> = ({
             style={{
               maxWidth: '92%',
               textAlign: 'center',
-              fontFamily:
-                '"Noto Serif SC", "Source Han Serif SC", "Songti SC", sans-serif',
               fontSize: 25,
               fontWeight: 500,
               lineHeight: 1.38,
@@ -514,8 +509,6 @@ export const FlowLyricsStage: React.FC<FlowLyricsStageProps> = ({
             style={{
               maxWidth: '88%',
               textAlign: 'center',
-              fontFamily:
-                '"Noto Serif SC", "Source Han Serif SC", "Songti SC", sans-serif',
               fontSize: 20,
               fontWeight: 400,
               lineHeight: 1.35,

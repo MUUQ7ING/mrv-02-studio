@@ -12,6 +12,7 @@ interface TapeWaveformProps {
   /** When set, beat/downbeat lines render only inside this [start, end] clip range (and only when zoomed in). */
   beatClipRange?: { start: number; end: number } | null;
   showBeatLines?: boolean;
+  onWaveformDuration?: (duration: number) => void;
 }
 
 export interface WaveformSpan {
@@ -250,12 +251,18 @@ export function TapeWaveform({
   viewEnd,
   beatClipRange,
   showBeatLines = true,
+  onWaveformDuration,
 }: TapeWaveformProps) {
   const [result, setResult] = useState<{ key: string; waveform: PreviewWaveform | null }>();
+  const onWaveformDurationRef = useRef(onWaveformDuration);
+  onWaveformDurationRef.current = onWaveformDuration;
   const key = `${index}:${mediaUrl}`;
   const current = result?.key === key ? result : undefined;
+  const effectiveDuration = duration > 0 ? duration : (current?.waveform?.duration ?? 0);
   const winStart = viewStart !== undefined ? Math.max(0, viewStart) : 0;
-  const winEnd = viewEnd !== undefined ? Math.max(winStart + 0.1, viewEnd) : duration;
+  const winEnd = viewEnd !== undefined && duration > 0
+    ? Math.max(winStart + 0.1, viewEnd)
+    : effectiveDuration;
   const winDuration = Math.max(0, winEnd - winStart);
 
   useEffect(() => {
@@ -264,7 +271,12 @@ export function TapeWaveform({
     loadPreviewWaveform(index, controller.signal)
       .catch(() => null)
       .then(waveform => {
-        if (!controller.signal.aborted) setResult({ key, waveform });
+        if (!controller.signal.aborted) {
+          setResult({ key, waveform });
+          if (waveform && waveform.duration > 0) {
+            onWaveformDurationRef.current?.(waveform.duration);
+          }
+        }
       });
     return () => controller.abort();
   }, [index, key, mediaUrl]);

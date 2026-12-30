@@ -28,7 +28,9 @@ import {
   shake,
 } from '../utils/beatPulse';
 import { inOutSine } from '../utils/motion';
+import { usesFluidBackdrop } from '../effects/registry';
 import { BackgroundParticles } from './BackgroundParticles';
+import { FluidBackdrop } from './FluidBackdrop';
 import { VinylSleeveCover } from './VinylSleeveCover';
 
 interface AudioCoverStageProps {
@@ -132,6 +134,7 @@ const AudioCoverStageBase: React.FC<StageRenderProps> = ({
     : 0.22;
   const glowBeat = Math.max(0, beat);
   const useMvBackdrop = Boolean(children) && hasVideo && Math.round(params.bg_source) === 2;
+  const useFluid = Boolean(coverUrl) && !useMvBackdrop && usesFluidBackdrop('cover', params.bg_source, hasVideo);
   const hasShake = Math.abs(shakeX) > 0.05 || Math.abs(shakeY) > 0.05;
   const bgTransform = hasShake
     ? `translate3d(${shakeX.toFixed(2)}px, ${shakeY.toFixed(2)}px, 0) scale(${bgScale.toFixed(4)})`
@@ -188,6 +191,9 @@ const AudioCoverStageBase: React.FC<StageRenderProps> = ({
         >
           {children}
         </AbsoluteFill>
+      ) : useFluid ? (
+        // Moves on its own: it already breathes with the beat, so the stage pulse is left to the cover.
+        <FluidBackdrop coverUrl={coverUrl} startSec={startSec} params={params} />
       ) : coverUrl ? (
         <AbsoluteFill
           data-testid="audio-stage-cover-backdrop"

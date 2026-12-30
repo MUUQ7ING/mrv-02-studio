@@ -379,3 +379,131 @@ def test_run_evals_offline_both_tracks_and_demo_export(tmp_path):
         assert snap["mode"] == "replay"
         for field in ("prompt_tokens", "completion_tokens", "estimated_cost_usd", "repair_attempts", "fallback_mode"):
             assert field in snap["metrics"]
+
+
+def test_director_agent_supports_fluid_stage_desc_index_order_and_audio_overlap():
+    """Verify Director Agent accepts fluid stage, repairs fluid+beat_pulse conflict, and preserves desc index_order & audio_overlap."""
+    sc = build_director_scenarios()[0]
+    playlist = json.loads(json.dumps(sc["playlist"]))
+    playlist["index_order"] = "desc"
+    llm_calls: list[dict] = []
+
+    class FakeResp:
+        def __init__(self, status_code: int, payload: dict):
+            self.status_code = status_code
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    def fake_post(_url: str, **kwargs):
+        body = kwargs.get("json") or {}
+        llm_calls.append(body)
+        if len(llm_calls) == 1:
+            # Deliberately include fluid + beat_pulse conflict on Track 1 to verify QA repair catches it
+            bad_plan = {
+                "intro_text": "Top 3 Countdown",
+                "outro_text": "MRV-02 Studio",
+                "global_video_style": "cross_dissolve",
+                "songs": [
+                    {
+                        "song_id": "demo-signal-horizon",
+                        "visual_effect": "fluid",
+                        "visual_modifiers": ["beat_pulse", "background_particles"],
+                        "transition_style": "cross_dissolve",
+                        "reason": "120 BPM 8B 倒序榜首氛围铺垫。",
+                    },
+                    {
+                        "song_id": "demo-amber-transit",
+                        "visual_effect": "fluid",
+                        "visual_modifiers": ["waveform_aura"],
+                        "transition_style": "light_leak",
+                        "audio_overlap": 3.0,
+                        "reason": "124 BPM 8B 流体承接并启用 3 秒叠音过渡。",
+                    },
+                    {
+                        "song_id": "demo-midnight-telemetry",
+                        "visual_effect": "cover",
+                        "visual_modifiers": ["beat_pulse", "spectrum_terrain"],
+                        "transition_style": "zoom_blur",
+                        "audio_overlap": 2.5,
+                        "reason": "128 BPM 9B 峰值收尾。",
+                    },
+                ],
+            }
+            return FakeResp(
+                200,
+                {
+                    "choices": [{"message": {"content": json.dumps(bad_plan, ensure_ascii=False)}}],
+                    "usage": {"prompt_tokens": 800, "completion_tokens": 220},
+                },
+            )
+
+        fixed_plan = {
+            "intro_text": "Top 3 Countdown",
+            "outro_text": "MRV-02 Studio",
+            "global_video_style": "cross_dissolve",
+            "songs": [
+                {
+                    "song_id": "demo-signal-horizon",
+                    "visual_effect": "fluid",
+                    "visual_modifiers": ["background_particles"],
+                    "transition_style": "cross_dissolve",
+                    "reason": "120 BPM 8B 倒序榜单流体氛围开场。",
+                },
+                {
+                    "song_id": "demo-amber-transit",
+                    "visual_effect": "fluid",
+                    "visual_modifiers": ["waveform_aura"],
+                    "transition_style": "light_leak",
+                    "audio_overlap": 3.0,
+                    "reason": "124 BPM 8B 流体承接并启用 3 秒叠音过渡。",
+                },
+                {
+                    "song_id": "demo-midnight-telemetry",
+                    "visual_effect": "cover",
+                    "visual_modifiers": ["beat_pulse", "spectrum_terrain"],
+                    "transition_style": "zoom_blur",
+                    "audio_overlap": 2.5,
+                    "reason": "128 BPM 9B 峰值收尾。",
+                },
+            ],
+        }
+        return FakeResp(
+            200,
+            {
+                "choices": [{"message": {"content": json.dumps(fixed_plan, ensure_ascii=False)}}],
+                "usage": {"prompt_tokens": 900, "completion_tokens": 240},
+            },
+        )
+
+    res = director_mod.run_director_plan(
+        playlist,
+        instruction="倒序榜单流体背景编排",
+        energy_arc="build_up",
+        use_llm=True,
+        beatmaps_by_song_id=sc["beatmaps"],
+        lyrics_by_song_id=sc["lyrics"],
+        llm_cfg_override={
+            "provider_mode": "api",
+            "base_url": "https://api.deepseek.com/v1",
+            "api_key": "sk-test-fluid",
+            "model": "deepseek-chat",
+        },
+        http_post=fake_post,
+        sleep_fn=lambda _s: None,
+    )
+
+    assert len(llm_calls) == 2
+    assert "desc" in llm_calls[0]["messages"][1]["content"]
+    assert res["qa_report"]["llm_repair_used"] is True
+    assert res["qa_report"]["schema_valid"] is True
+    assert res["qa_report"]["qa_passed"] is True
+    assert res["qa_report"]["max_beat_delta_frames"] <= 3
+    cand = res["candidate_playlist"]
+    assert cand["index_order"] == "desc"
+    assert cand["songs"][0]["visual_effect"] == "fluid"
+    assert cand["songs"][1]["visual_effect"] == "fluid"
+    assert cand["songs"][1]["audio_overlap"] == 3.0
+    assert cand["songs"][2]["audio_overlap"] == 2.5
+    assert res["patch_diff"]["songs"]["demo-amber-transit"]["audio_overlap"] == 3.0

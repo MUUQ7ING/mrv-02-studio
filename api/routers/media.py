@@ -17,6 +17,17 @@ from backend.tasks import tasks
 router = APIRouter()
 
 COMPOSITION_MEDIA_FOLDERS = {"raw", "processed", "audio", "covers", "lyrics", "overlays"}
+AUDIO_MEDIA_TYPES = {
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".mp4": "audio/mp4",
+    ".flac": "audio/flac",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+    ".aac": "audio/aac",
+    ".opus": "audio/opus",
+    ".webm": "audio/webm",
+}
 
 
 def preview_media_path(index: int, *, include_audio: bool = False) -> str:
@@ -62,7 +73,7 @@ async def upload_local_song_media(index: int, file: UploadFile = File(...)):
 
 
 @router.get("/api/audio/{index}")
-def download_song_audio_file(index: int):
+def download_song_audio_file(index: int, download: bool = False):
     data = playlist_service.load_playlist()
     songs = data.get("songs", [])
     if index < 0 or index >= len(songs):
@@ -72,7 +83,20 @@ def download_song_audio_file(index: int):
         song.get("audio_path", ""), ("audio", "raw", "processed")
     )
     if audio_path is not None and audio_path.is_file():
-        return FileResponse(str(audio_path), filename=audio_path.name)
+        media_type = AUDIO_MEDIA_TYPES.get(audio_path.suffix.lower())
+        headers = {"Cache-Control": "no-store"}
+        if download:
+            return FileResponse(
+                str(audio_path),
+                filename=audio_path.name,
+                media_type=media_type,
+                headers=headers,
+            )
+        return FileResponse(
+            str(audio_path),
+            media_type=media_type,
+            headers=headers,
+        )
     raise HTTPException(status_code=404, detail="Local audio file not found")
 
 

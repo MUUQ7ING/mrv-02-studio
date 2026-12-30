@@ -81,7 +81,7 @@
   letter-spacing: .065em;
 }
 
-[data-theme="dark"] .shell :is(.rack-num, .rack-dur, .deck-index, .deck-bar-right, .io-readout, .print-status) {
+[data-theme="dark"] .shell :is(.rack-num, .rack-dur, .rack-harmony, .deck-index, .deck-bar-right, .io-readout, .print-status) {
   font-family: var(--font-mono);
   font-weight: 400;
 }
@@ -109,6 +109,73 @@
 
 [data-theme="dark"] .shell .rack-item.active :is(.rack-num, .rack-song, .rack-dur) { color: var(--ink); }
 [data-theme="dark"] .shell .rack-item.active :is(.rack-artist, .rack-dots, .drag-grip) { color: var(--ink-dim); }
+[data-theme="dark"] .shell .rack-harmony {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+[data-theme="dark"] .shell .rack-item.active .rack-harmony {
+  color: var(--ink-dim);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+[data-theme="dark"] .shell .rack-item.compat-both,
+[data-theme="dark"] .shell .rack .rack-item.andeus-key.compat-both,
+[data-theme="dark"] .shell .rack .andeus-custom-key.rack-item.compat-both {
+  box-shadow: inset 2px 0 0 var(--led-green);
+  background: rgba(79, 207, 136, 0.08);
+}
+
+[data-theme="dark"] .shell .rack-item.compat-both:hover,
+[data-theme="dark"] .shell .rack .rack-item.andeus-key.compat-both:hover,
+[data-theme="dark"] .shell .rack .andeus-custom-key.rack-item.compat-both:hover {
+  box-shadow: inset 2px 0 0 var(--led-green);
+  background: rgba(79, 207, 136, 0.14);
+}
+
+[data-theme="dark"] .shell .rack-item.compat-key,
+[data-theme="dark"] .shell .rack .rack-item.andeus-key.compat-key,
+[data-theme="dark"] .shell .rack .andeus-custom-key.rack-item.compat-key {
+  box-shadow: inset 2px 0 0 var(--screen-blue);
+  background: rgba(94, 162, 242, 0.08);
+}
+
+[data-theme="dark"] .shell .rack-item.compat-key:hover,
+[data-theme="dark"] .shell .rack .rack-item.andeus-key.compat-key:hover,
+[data-theme="dark"] .shell .rack .andeus-custom-key.rack-item.compat-key:hover {
+  box-shadow: inset 2px 0 0 var(--screen-blue);
+  background: rgba(94, 162, 242, 0.14);
+}
+
+[data-theme="dark"] .shell .rack-item.compat-bpm,
+[data-theme="dark"] .shell .rack .rack-item.andeus-key.compat-bpm,
+[data-theme="dark"] .shell .rack .andeus-custom-key.rack-item.compat-bpm {
+  box-shadow: inset 2px 0 0 var(--led-amber);
+  background: rgba(244, 199, 68, 0.08);
+}
+
+[data-theme="dark"] .shell .rack-item.compat-bpm:hover,
+[data-theme="dark"] .shell .rack .rack-item.andeus-key.compat-bpm:hover,
+[data-theme="dark"] .shell .rack .andeus-custom-key.rack-item.compat-bpm:hover {
+  box-shadow: inset 2px 0 0 var(--led-amber);
+  background: rgba(244, 199, 68, 0.14);
+}
+
+[data-theme="dark"] .shell .rack-harmony.compat-both {
+  color: var(--led-green);
+  border-color: rgba(79, 207, 136, 0.36);
+  background: rgba(79, 207, 136, 0.12);
+}
+
+[data-theme="dark"] .shell .rack-harmony.compat-key {
+  color: var(--screen-blue);
+  border-color: rgba(94, 162, 242, 0.36);
+  background: rgba(94, 162, 242, 0.12);
+}
+
+[data-theme="dark"] .shell .rack-harmony.compat-bpm {
+  color: var(--led-amber);
+  border-color: rgba(244, 199, 68, 0.36);
+  background: rgba(244, 199, 68, 0.12);
+}
 
 [data-theme="dark"] .shell .monitor-time { font-family: var(--font-mono); }
 [data-theme="dark"] .shell .monitor-playhead {
@@ -174,7 +241,8 @@
 [data-theme="dark"] .shell .tape-waveform .beat-grid-drops { fill: var(--accent, #d71921); }
 [data-theme="dark"] .shell .scrubber-head { background: #fff; box-shadow: none; }
 [data-theme="dark"] .shell .scrubber-range { background: var(--tape-selection); border-color: var(--tape-selection-edge); }
-[data-theme="dark"] .shell .scrubber-handle { background: #e8e8e8; box-shadow: none; }
+[data-theme="dark"] .shell .scrubber-handle { background: var(--tape-selection-edge, #e8e8e8); box-shadow: none; }
+[data-theme="dark"] .shell .scrubber-handle::after { border-color: rgba(12, 14, 16, 0.58); }
 
 [data-theme="dark"] :is(.shell, .workbench-top-controls) .te-btn:not(.te-btn-ghost) {
   --andeus-bw: 1px;

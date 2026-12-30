@@ -31,6 +31,7 @@ const fonts = new Set<string>(HUD_FONT_OPTIONS.map(o => o.value));
 const shadows = new Set<string>(HUD_SHADOW_OPTIONS.map(o => o.value));
 const motions = new Set<string>(HUD_MOTION_OPTIONS.map(o => o.value));
 const hexColorPattern = /^#[0-9a-fA-F]{6}$/;
+const fontFamilyPattern = /^[^"\\;{}<>\r\n]{0,120}$/;
 
 const booleanKeys = [
   'show_index',
@@ -73,6 +74,9 @@ export function parseHudPreset(text: string): HudPreset {
   }
   if (style.font_preset !== undefined && (typeof style.font_preset !== 'string' || !fonts.has(style.font_preset))) {
     throw new Error('HUD 预设包含无效的字体预设');
+  }
+  if (style.font_family !== undefined && (typeof style.font_family !== 'string' || !fontFamilyPattern.test(style.font_family))) {
+    throw new Error('HUD 预设包含无效的字体名称');
   }
   if (style.shadow_style !== undefined && (typeof style.shadow_style !== 'string' || !shadows.has(style.shadow_style))) {
     throw new Error('HUD 预设包含无效的阴影风格');

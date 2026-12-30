@@ -4,7 +4,7 @@ import type { StagePresetController, StagePresetKind } from '../state/useStagePr
 import type { FxScope } from '../components/fx/FxRack';
 import type { FxPreset } from '../state/fxPreset';
 import type { HudDraft } from '../state/hudPreset';
-import { Check, Film, RotateCcw, X } from 'lucide-react';
+import { Check, Film, Music2, RotateCcw, X } from 'lucide-react';
 import { IconKey } from '../components/ui/IconKey';
 import { isPublicDemo } from '../api/publicDemo';
 import { SourceMatrixView } from './SourceMatrixView';
@@ -82,6 +82,8 @@ export function MonitorTrimView({
     setTrimLoopPlaying,
     onFxTimeUpdate,
     activeMediaUrl,
+    activeAudioUrl,
+    activePlaybackUrl,
     setActiveTab,
     trimTotalSec,
     videoRef,
@@ -178,12 +180,19 @@ export function MonitorTrimView({
     if (inspectorRef.current) inspectorRef.current.scrollTop = 0;
   }, [activeTab]);
 
+  const bindMediaRef = useCallback(
+    (el: HTMLMediaElement | null) => {
+      videoRef.current = el;
+    },
+    [videoRef],
+  );
+
   useEffect(() => {
     const el = videoRef.current;
     return () => {
       releaseMeterGraph(el);
     };
-  }, [activeMediaUrl, videoRef]);
+  }, [activePlaybackUrl, videoRef]);
 
   const openEffectPreview = useCallback(() => {
     const video = videoRef.current;
@@ -237,7 +246,7 @@ export function MonitorTrimView({
     else togglePlay();
   };
   const seek = showEffect ? seekEffect : seekTo;
-  const hasPlayback = showEffect || Boolean(activeMediaUrl);
+  const hasPlayback = showEffect || Boolean(activePlaybackUrl);
   const move = (delta: number) => seek(sourcePosition() + delta);
   const frameSeconds = 1 / (playlist.fps || 60);
   const pulse = (id: string) => {
@@ -343,15 +352,17 @@ export function MonitorTrimView({
             stageRef={monitorStageRef}
             currentTime={<MonitorPlaybackTime />}
             duration={trimTotalSec > 0 ? fmtSec(trimTotalSec) : '—'}
-            label={`${showEffect ? 'FX' : 'SOURCE'} · Clip ${activeClipIdx + 1}/${activeClips.length}`}
+            label={`${showEffect ? 'FX' : activeMediaUrl ? 'SOURCE' : activeAudioUrl ? 'AUDIO' : 'SOURCE'} · Clip ${activeClipIdx + 1}/${activeClips.length}`}
             telemetry={(
               <span className="monitor-telemetry-group">
                 <span className="monitor-media-telemetry mono" data-testid="monitor-media-telemetry">
                   <span>
                     {activeSong?.has_file && activeSong?.file_size_mb
                       ? `${activeSong.file_size_mb}MB`
-                      : activeSong?.has_audio && activeSong?.audio_size_mb
-                        ? `${activeSong.audio_size_mb}MB CC0`
+                      : activeSong?.has_audio
+                        ? (activeSong.audio_size_mb
+                          ? `${activeSong.audio_size_mb}MB · ${isPublicDemo ? 'CC0 AUDIO' : 'AUDIO'}`
+                          : 'AUDIO ONLY')
                         : 'NO MEDIA'}
                   </span>
                   {activeSong?.has_normalized || (isPublicDemo && activeSong?.has_audio) ? <span>· -14 LUFS</span> : null}
@@ -406,7 +417,7 @@ export function MonitorTrimView({
               {activeMediaUrl ? (
                 <video
                   key={activeMediaUrl}
-                  ref={videoRef}
+                  ref={bindMediaRef}
                   data-testid="monitor-video"
                   src={activeMediaUrl}
                   playsInline
@@ -417,6 +428,54 @@ export function MonitorTrimView({
                   onPause={() => onVideoPlayState(false)}
                   onEnded={() => onVideoPlayState(false)}
                 />
+              ) : activeAudioUrl ? (
+                <div className="screen-empty screen-audio-only" data-testid="monitor-audio-stage">
+                  <SafeImage
+                    src={coverSrc(activeSong)}
+                    alt={activeSong?.title || ''}
+                    className="screen-empty-cover screen-audio-cover"
+                    fallback={
+                      <div className="screen-audio-placeholder" aria-hidden="true">
+                        <Music2 size={28} strokeWidth={1.75} />
+                      </div>
+                    }
+                  />
+                  <div className="screen-audio-meta">
+                    <div className="mono screen-audio-badge">AUDIO ONLY · TRACK {activeIdx + 1}</div>
+                    {activeSong?.title && (
+                      <div className="screen-audio-title">{activeSong.title}</div>
+                    )}
+                    {activeSong?.artist && (
+                      <div className="screen-audio-artist">{activeSong.artist}</div>
+                    )}
+                  </div>
+                  {!isPublicDemo && (
+                    <TactileButton
+                      size="xs"
+                      className="screen-empty-action"
+                      data-testid="screen-empty-source-btn"
+                      title="前往素材页检索 MV 或合成 1080P 封面视频"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveTab('source');
+                      }}
+                    >
+                      去素材页检索 MV
+                    </TactileButton>
+                  )}
+                  <audio
+                    key={activeAudioUrl}
+                    ref={bindMediaRef}
+                    data-testid="monitor-audio"
+                    src={activeAudioUrl}
+                    preload="metadata"
+                    onLoadedMetadata={() => onVideoLoaded()}
+                    onTimeUpdate={() => onVideoTimeUpdate()}
+                    onPlay={() => onVideoPlayState(true)}
+                    onPause={() => onVideoPlayState(false)}
+                    onEnded={() => onVideoPlayState(false)}
+                  />
+                </div>
               ) : (
                 <div className="screen-empty">
                   <SafeImage

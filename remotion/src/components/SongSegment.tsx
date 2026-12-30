@@ -17,24 +17,29 @@ import {
   pad2,
   parseTime,
   resolveAssetUrl,
+  resolveDisplayIndex,
+  type IndexOrder,
 } from '../utils/time';
 import { createAudioEnvelope } from '../utils/audioEnvelope';
 import { computeTransitionAwareVolume, type SegmentAudioTransitionCue } from '../utils/audioTransitions';
 import { AudioAnalysisProvider } from '../utils/audioAnalysisContext';
 import { BeatMapProvider } from '../utils/beatMapContext';
-import { resolveEffectsState } from '../effects/registry';
+import { resolveEffectsState, usesFluidBackdrop } from '../effects/registry';
 import { BackgroundBlur, IntroCard, PagedCopy } from './IntroCard';
 import { MediaLayers, WakeOverlay, WarningOverlay, computeWakeEnvelope, isActiveSpan, spanFade, type WakeStyle } from './SegmentOverlays';
 import { getIntroFrames, type TimedOverlay, type TimedOutro, type TimedWarning } from '../utils/segments';
 import { LyricGlowTransition, lyricGlowEnvelope } from './LyricGlowTransition';
 import { VisualEffects } from './VisualEffects';
 import { HudBar } from './HudBar';
-import { resolveHudStyle, type HudStyleConfig } from '../utils/hudStyle';
+import { mergeHudParams, resolveFontFamily, resolveHudStyle, type HudStyleConfig } from '../utils/hudStyle';
 
 interface SongSegmentProps {
   song: SongItem;
   index: number;
+  totalSongs?: number;
+  indexOrder?: IndexOrder;
   clipOverride?: SongClip;
+  mediaOffsetFrames?: number;
   intro?: IntroConfig;
   overlays?: TimedOverlay[];
   outro?: TimedOutro;
@@ -89,7 +94,10 @@ export function computeBassSwapLowVolume(
 export const SongSegment: React.FC<SongSegmentProps> = ({
   song,
   index,
+  totalSongs = 0,
+  indexOrder = 'asc',
   clipOverride,
+  mediaOffsetFrames = 0,
   intro,
   overlays = [],
   outro,
@@ -111,6 +119,8 @@ export const SongSegment: React.FC<SongSegmentProps> = ({
     () => resolveHudStyle(song, playlistHud, hudOverrides),
     [song, playlistHud, hudOverrides],
   );
+  // The opening and closing copy belong to the whole video, not to the song they happen to play over.
+  const playlistFont = useMemo(() => resolveFontFamily(mergeHudParams(playlistHud)), [playlistHud]);
   const frame = useCurrentFrame();
   const { isPlayer } = useRemotionEnvironment();
   const { fps, height, durationInFrames } = useVideoConfig();
@@ -250,8 +260,10 @@ export const SongSegment: React.FC<SongSegmentProps> = ({
     clipOverride && clipOverride.reason && clipOverride.reason.trim()
       ? clipOverride.reason_timings ?? song.reason_timings
       : song.reason_timings;
-  const startSec = parseTime(activeStart);
-  const startFrom = Math.max(0, Math.round(startSec * fps));
+  const baseStartSec = parseTime(activeStart);
+  const safeMediaOffset = Math.max(0, Math.round(mediaOffsetFrames));
+  const startSec = baseStartSec + safeMediaOffset / fps;
+  const startFrom = Math.max(0, Math.round(baseStartSec * fps) + safeMediaOffset);
 
   const visualEffect = clipOverride?.visual_effect ?? song.visual_effect;
   const visualModifiers = clipOverride?.visual_modifiers ?? song.visual_modifiers;
@@ -328,7 +340,7 @@ export const SongSegment: React.FC<SongSegmentProps> = ({
       : 0;
   const uiBlurFilter = uiBlurPx > 0.05 ? `blur(${uiBlurPx.toFixed(2)}px)` : undefined;
 
-  const displayNum = song.display_index ?? index + 1;
+  const displayNum = resolveDisplayIndex(index, totalSongs, indexOrder, song.display_index);
   const indexText = `#${pad2(displayNum)}`;
   const progressPct = Math.min(100, Math.max(0, (uiElapsed / uiDuration) * 100));
 
@@ -439,12 +451,15 @@ export const SongSegment: React.FC<SongSegmentProps> = ({
   );
   const useBassSwapStems = Boolean(bassSwap && stemUrls && mediaAudioUrl);
 
+  const visualParams = clipOverride?.visual_params ?? song.visual_params;
+  const hasVideo = Boolean(videoUrl) && song.media_source !== 'netease_cover';
   const isCoverMode = song.media_source === 'netease_cover' || Boolean(!videoUrl && audioUrl);
   const shouldAnalyzeAudio = useMemo(() => {
     if (!mediaAudioUrl) return false;
     if (hud.showBottomBar && hud.showSpectrum) return true;
     const state = resolveEffectsState(visualEffect, visualModifiers ?? [], isCoverMode);
     if (
+      usesFluidBackdrop(state.resolvedEffect, visualParams?.bg_source ?? 0, hasVideo) ||
       state.hasBeatPulse ||
       state.hasGlitch ||
       state.showAudioOverlays ||
@@ -459,7 +474,7 @@ export const SongSegment: React.FC<SongSegmentProps> = ({
       state.resolvedEffect === 'waveform_aura' ||
       state.resolvedEffect === 'flow_lyrics'
     );
-  }, [mediaAudioUrl, hud.showBottomBar, hud.showSpectrum, visualEffect, visualModifiers, isCoverMode]);
+  }, [mediaAudioUrl, hud.showBottomBar, hud.showSpectrum, visualEffect, visualModifiers, visualParams, hasVideo, isCoverMode]);
 
   return (
     <BeatMapProvider beatMap={beatMap}>
@@ -468,20 +483,20 @@ export const SongSegment: React.FC<SongSegmentProps> = ({
       startSec={startSec}
       enabled={shouldAnalyzeAudio}
     >
-    <AbsoluteFill style={{ backgroundColor: '#000000', isolation: 'isolate', overflow: 'hidden' }}>
+    <AbsoluteFill style={{ backgroundColor: '#000000', isolation: 'isolate', overflow: 'hidden', fontFamily: hud.fontFamily }}>
       <BackgroundBlur strength={frame >= introFrames ? blurStrength : 0} dim={Math.max(outroOpacity * 0.48, blurTextFade * 0.42, wake.dim)}>
         <AbsoluteFill style={wake.scale !== 1 ? { transform: `scale(${wake.scale.toFixed(4)})` } : undefined}>
           <VisualEffects
             effect={visualEffect}
             modifiers={visualModifiers}
-            visualParams={clipOverride?.visual_params ?? song.visual_params}
+            visualParams={visualParams}
             audioSrc={mediaAudioUrl}
             startSec={startSec}
             coverUrl={coverUrl}
             lyrics={lyrics}
             currentMediaSec={currentMediaSec}
             isCoverMode={isCoverMode}
-            hasVideo={Boolean(videoUrl) && song.media_source !== 'netease_cover'}
+            hasVideo={hasVideo}
           >
             {videoUrl ? (
               <OffthreadVideo
@@ -528,11 +543,13 @@ export const SongSegment: React.FC<SongSegmentProps> = ({
 
       <MediaLayers overlays={overlays} frame={frame} mediaBaseUrl={mediaBaseUrl} />
       {introFrames > 0 && intro ? (
-        <IntroCard
-          intro={intro}
-          introFrames={introFrames}
-          mediaBaseUrl={mediaBaseUrl}
-        />
+        <AbsoluteFill style={{ fontFamily: playlistFont, pointerEvents: 'none' }}>
+          <IntroCard
+            intro={intro}
+            introFrames={introFrames}
+            mediaBaseUrl={mediaBaseUrl}
+          />
+        </AbsoluteFill>
       ) : null}
 
       <AbsoluteFill style={{ opacity: 1 - Math.max(outroHudHide, lyricGlowOpacity, blurOverlayFade), pointerEvents: 'none' }}>
@@ -638,7 +655,9 @@ export const SongSegment: React.FC<SongSegmentProps> = ({
         ) : null,
       )}
       {outro && isActiveSpan(outro, frame) && (
-        <PagedCopy text={outro.outro.text} frame={frame - outro.from} frames={outro.to - outro.from} />
+        <AbsoluteFill style={{ fontFamily: playlistFont, pointerEvents: 'none' }}>
+          <PagedCopy text={outro.outro.text} frame={frame - outro.from} frames={outro.to - outro.from} />
+        </AbsoluteFill>
       )}
     </AbsoluteFill>
     </AudioAnalysisProvider>

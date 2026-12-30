@@ -138,6 +138,7 @@ function pythonHasCoreDeps(pyExe, pyUpdatesDir) {
         env: { ...process.env, PYTHONPATH: pyPath },
         stdio: 'ignore',
         timeout: 20000,
+        windowsHide: true,
       },
     );
     return res.status === 0;
@@ -178,6 +179,7 @@ function runCommandAsync(exe, args, { env, cwd, onOutput } = {}) {
       cwd,
       env: { ...process.env, PYTHONUNBUFFERED: '1', ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
     });
     const handleChunk = (chunk) => {
       const text = String(chunk);
@@ -294,7 +296,11 @@ function inspectEnvironment(paths) {
   let pythonVersion = null;
   if (python) {
     try {
-      pythonVersion = execFileSync(python, ['--version'], { encoding: 'utf8', timeout: 4000 }).trim();
+      pythonVersion = execFileSync(python, ['--version'], {
+        encoding: 'utf8',
+        timeout: 4000,
+        windowsHide: true,
+      }).trim();
     } catch {
       pythonVersion = null;
     }
@@ -429,10 +435,20 @@ class BackendDaemon {
     if (envReport.ffprobe) childEnv.FFPROBE_PATH = envReport.ffprobe;
     if (envReport.beatsPython) childEnv.BEAT_THIS_PYTHON = envReport.beatsPython;
 
+    const bundledRenderer = path.join(paths.runtimeRoot, 'remotion-renderer');
+    if (fs.existsSync(bundledRenderer)) childEnv.MRV_BUNDLED_RENDERER_DIR = bundledRenderer;
+    const bundledBrowser = path.join(
+      paths.runtimeRoot,
+      'headless-browser',
+      IS_WIN ? 'chrome-headless-shell.exe' : 'chrome-headless-shell',
+    );
+    if (fs.existsSync(bundledBrowser)) childEnv.MRV_BROWSER_EXECUTABLE = bundledBrowser;
+
     const proc = spawn(python, [serverScript], {
       cwd: paths.workspaceDir,
       env: childEnv,
       stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
       detached: !IS_WIN,
     });
     this.proc = proc;
@@ -476,6 +492,13 @@ class BackendDaemon {
       try {
         if (!IS_WIN && proc.pid) {
           process.kill(-proc.pid, 'SIGTERM');
+        } else if (proc.pid) {
+          // Killing only the server would leave a running export's browser and encoder behind.
+          spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], {
+            stdio: 'ignore',
+            timeout: timeoutMs,
+            windowsHide: true,
+          });
         } else {
           proc.kill('SIGTERM');
         }

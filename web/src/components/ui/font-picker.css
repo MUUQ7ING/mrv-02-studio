@@ -1,0 +1,125 @@
+.font-picker {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.fx-companion .font-picker-trigger {
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.font-picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.font-picker-trigger svg {
+  flex: none;
+  transition: transform 120ms ease;
+}
+
+.font-picker-trigger svg.is-open {
+  transform: rotate(180deg);
+}
+
+.font-picker-panel {
+  display: grid;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--bg-input);
+  overflow: hidden;
+}
+
+.font-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border-hair);
+  color: var(--ink-mute);
+}
+
+.font-picker-search:focus-within {
+  color: var(--ink);
+  box-shadow: inset 0 -1px 0 var(--accent);
+}
+
+.font-picker-search input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--type-control);
+}
+
+.font-picker-list {
+  max-height: 232px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.font-picker-list::-webkit-scrollbar {
+  display: none;
+}
+
+.font-picker-heading {
+  padding: 7px 8px 3px;
+  color: var(--ink-mute);
+  font-size: var(--type-label);
+}
+
+.font-picker-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  /* Rows off screen are not laid out, so hundreds of fonts do not all load at once. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 30px;
+}
+
+.font-picker-option > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.font-picker-option:hover,
+.font-picker-option[data-cursor] {
+  background: var(--border-hair);
+}
+
+.font-picker-option svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.font-picker-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 8px;
+  color: var(--ink-mute);
+  font-size: var(--type-control);
+}

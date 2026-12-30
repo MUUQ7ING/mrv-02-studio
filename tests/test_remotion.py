@@ -801,6 +801,7 @@ def test_remotion_beat_pulse_still_frame(tmp_path):
         visual_effect="cover",
         visual_modifiers=["beat_pulse"],
         visual_params={
+            "bg_source": 1,
             "beat_mode": 1,
             "beat_strength": 150,
             "beat_decay": 140,
@@ -837,6 +838,99 @@ def test_remotion_beat_pulse_still_frame(tmp_path):
     rest_width, rest_luma = measure_frame(off_beat_png)
     assert beat_width > rest_width + 20, f"expected larger cover scale on downbeat: {beat_width} vs {rest_width}"
     assert beat_luma > rest_luma + 3.0, f"expected brighter backdrop on downbeat: {beat_luma:.2f} vs {rest_luma:.2f}"
+
+
+@pytest.mark.slow
+def test_remotion_song_without_mv_renders_fluid_backdrop(tmp_path):
+    if not (REMOTION_DIR / "node_modules").exists():
+        pytest.skip("remotion/node_modules not installed")
+    env = _node_env()
+    npx = shutil.which("npx.cmd" if os.name == "nt" else "npx", path=env["PATH"])
+    if not npx:
+        pytest.skip("npx not found")
+
+    props_file, public_dir, payload = _prepare_isolated_remotion_workspace(tmp_path)
+    cover = Image.new("RGB", (256, 256), (230, 40, 60))
+    cover.paste((30, 70, 220), (0, 128, 256, 256))
+    cover.save(public_dir / "covers" / "smoke_fixture.png")
+    payload["hud_style"] = {"show_index": False, "show_reason": False, "show_bottom_bar": False, "show_lyrics": False}
+    payload["songs"][0].update(
+        media_source="auto", file_path="", normalized_path="", visual_effect="auto", visual_modifiers=[],
+    )
+
+    def render(name: str, frame: int, **params) -> Path:
+        variant = copy.deepcopy(payload)
+        variant["songs"][0]["visual_params"] = params
+        props = tmp_path / f"{name}.json"
+        props.write_text(json.dumps({"playlist": variant}), encoding="utf-8")
+        return _render_remotion_still(npx, env, props, public_dir, tmp_path / f"{name}.png", frame)
+
+    first = render("first", 30)
+    again = render("again", 30)
+    later = render("later", 150)
+    gray = render("gray", 30, fluid_saturation=0)
+
+    assert _pixel_diff_ratio(first, again) == 0, "a frame must not depend on when it is rendered"
+    assert _pixel_diff_ratio(first, later) > 0.1, "the fluid must keep moving"
+
+    with Image.open(first).convert("RGB") as image:
+        pixels = list(image.resize((48, 27)).getdata())
+    assert any(r > b + 25 for r, _, b in pixels) and any(b > r + 25 for r, _, b in pixels), "both cover colors must show"
+    assert max(max(p) for p in pixels) < 150, "the backdrop must stay dim enough for white copy"
+    with Image.open(gray).convert("RGB") as image:
+        assert all(max(p) - min(p) <= 6 for p in image.resize((48, 27)).getdata())
+
+
+def test_fluid_drift_and_focus_pull_stay_smooth(tmp_path):
+    if not (REMOTION_DIR / "node_modules").exists():
+        pytest.skip("remotion/node_modules not installed")
+    env = _node_env()
+    node = shutil.which("node", path=env["PATH"])
+    esbuild = REMOTION_DIR / "node_modules" / ".bin" / ("esbuild.cmd" if os.name == "nt" else "esbuild")
+    if not node or not esbuild.is_file():
+        pytest.skip("node or esbuild not found")
+
+    entry = tmp_path / "entry.ts"
+    bundle = tmp_path / "flow_check.mjs"
+    entry.write_text(
+        f"""
+import {{ beatSwell, buildFlowTimeline, flowDistance }} from {json.dumps(str(REMOTION_DIR / "src" / "utils" / "fluidMotion.ts"))};
+
+const assert = (cond: boolean, msg: string) => {{ if (!cond) throw new Error(msg); }};
+const beats = Array.from({{ length: 32 }}, (_, i) => i * 0.5);
+const map = {{
+  beats,
+  downbeats: beats.filter((_, i) => i % 4 === 0),
+  strength: beats.map(t => (t < 8 ? 0.2 : 1)),
+  bar_energy: [0, 0, 0, 0, 1, 1, 1, 1],
+}} as never;
+const timeline = buildFlowTimeline(map);
+const at = (t: number, react = 1) => flowDistance(t, timeline, react);
+
+for (let frame = 2; frame <= 16 * 60; frame++) {{
+  const [a, b, c] = [frame - 2, frame - 1, frame].map(f => at(f / 60));
+  assert(c > b, `flow rewound at frame ${{frame}}`);
+  assert(Math.abs(c - 2 * b + a) < 0.001, `flow changed speed abruptly at frame ${{frame}}`);
+  const [x, y, z] = [frame - 2, frame - 1, frame].map(f => beatSwell(f / 60, timeline!));
+  assert(z >= 0 && z <= 1, `focus out of range at frame ${{frame}}`);
+  assert(Math.abs(z - 2 * y + x) < 0.04, `focus jerked at frame ${{frame}}`);
+}}
+const focus = (t: number) => beatSwell(t, timeline!);
+assert(focus(12.08) > 2 * focus(11.8), 'focus must crest on the beat and melt in between');
+assert(focus(11.95) > focus(11.8), 'focus must gather before the beat');
+assert(at(15) - at(9) > 1.5 * (at(7) - at(1)), 'loud bars must flow faster than quiet ones');
+assert(at(12, 0) === 12 && flowDistance(12, null, 1) === 12, 'without reaction or beats the flow is plain time');
+console.log('FLUID_FLOW_OK');
+""",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        [str(esbuild), str(entry), "--bundle", "--format=esm", f"--outfile={bundle}"],
+        cwd=str(REMOTION_DIR), check=True, env=env, capture_output=True, text=True, timeout=30,
+    )
+    run = subprocess.run([node, str(bundle)], env=env, capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "FLUID_FLOW_OK" in run.stdout
 
 
 def test_extract_cover_palette_and_schema(tmp_path):
@@ -1019,3 +1113,47 @@ def test_remotion_new_transitions_still_smoke(tmp_path, style):
         npx, env, props_file, public_dir, tmp_path / f"{style}_mid.png", 45
     )
     assert out_png.is_file()
+
+
+def test_index_order_resolution_math(tmp_path):
+    if not (REMOTION_DIR / "node_modules").exists():
+        pytest.skip("remotion/node_modules not installed")
+    env = _node_env()
+    node = shutil.which("node", path=env["PATH"])
+    esbuild = REMOTION_DIR / "node_modules" / ".bin" / ("esbuild.cmd" if os.name == "nt" else "esbuild")
+    if not node or not esbuild.is_file():
+        pytest.skip("node or esbuild not found")
+
+    bundle = tmp_path / "index_order_check.mjs"
+    entry = tmp_path / "entry.ts"
+    entry.write_text(
+        f"""
+import {{ resolveDisplayIndex, formatTrackIndex }} from {json.dumps(str(REMOTION_DIR / "src" / "utils" / "indexOrder.ts"))};
+
+const assert = (cond: boolean, msg: string) => {{
+  if (!cond) throw new Error(msg);
+}};
+
+assert(resolveDisplayIndex(0, 5, 'asc', null) === 1, 'asc first');
+assert(resolveDisplayIndex(4, 5, 'asc', null) === 5, 'asc last');
+assert(resolveDisplayIndex(0, 5, 'desc', null) === 5, 'desc first');
+assert(resolveDisplayIndex(4, 5, 'desc', null) === 1, 'desc last');
+assert(resolveDisplayIndex(2, 5, 'desc', null) === 3, 'desc middle');
+assert(resolveDisplayIndex(0, 5, 'desc', 99) === 99, 'explicit override beats desc');
+assert(resolveDisplayIndex(0, 5, 'asc', 42) === 42, 'explicit override beats asc');
+assert(formatTrackIndex(1) === '01', 'pad single digit');
+assert(formatTrackIndex(12) === '12', 'keep double digit');
+console.log('INDEX_ORDER_OK');
+""",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        [str(esbuild), str(entry), "--bundle", "--format=esm", f"--outfile={bundle}"],
+        check=True,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    proc = subprocess.run([node, str(bundle)], check=True, env=env, capture_output=True, text=True)
+    assert "INDEX_ORDER_OK" in proc.stdout
+

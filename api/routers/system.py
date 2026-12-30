@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from backend import job_store as job_store_mod
 from backend import preprocess as preprocess_mod
+from backend import system_fonts as system_fonts_mod
 from backend import tasks as tasks_mod
 from backend.settings import settings
 
@@ -116,6 +117,11 @@ def metrics_api():
 @router.get("/api/status")
 def get_status_api():
     return tasks_mod.tasks.snapshot()
+
+
+@router.get("/api/fonts")
+def list_fonts_api():
+    return {"fonts": system_fonts_mod.list_font_families()}
 
 
 @router.post("/api/logs/clear")

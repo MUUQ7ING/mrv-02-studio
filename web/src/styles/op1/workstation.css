@@ -739,8 +739,8 @@
   border-color: #a33812;
 }
 
-.shell .scrubber-range { background: #e5955030; border-color: #ecaa73; }
-.shell .scrubber-handle { background: linear-gradient(#f7f6ed, #c6cac2); color: #292d2a; }
+.shell .scrubber-range { background: rgba(244, 239, 228, 0.11); border-color: rgba(244, 239, 228, 0.9); }
+.shell .scrubber-handle { background: linear-gradient(180deg, #f7f3ea, #e5dfd2); }
 
 .shell :is(.monitor-col, .sequence-monitor) .screen-frame {
   background: var(--monitor-glass);

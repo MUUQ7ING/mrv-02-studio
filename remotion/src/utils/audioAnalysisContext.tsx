@@ -85,6 +85,9 @@ const AudioAnalysisContext = createContext<AudioAnalysisContextValue | null>(nul
 export const useAudioAnalysisContext = (): AudioAnalysisContextValue | null =>
   useContext(AudioAnalysisContext);
 
+/** Audio is decoded in windows of this length; the current one and its neighbors are kept. */
+export const ANALYSIS_WINDOW_SEC = 30;
+
 const MAX_SPECTRUM_CACHE_ENTRIES = 256;
 
 export function createSpectrumGetter(
@@ -209,7 +212,7 @@ const ActiveAudioAnalysisProvider: React.FC<{
 export const AudioAnalysisProvider: React.FC<AudioAnalysisProviderProps> = ({
   audioSrc,
   startSec,
-  windowInSeconds = 30,
+  windowInSeconds = ANALYSIS_WINDOW_SEC,
   enabled = true,
   children,
 }) => {

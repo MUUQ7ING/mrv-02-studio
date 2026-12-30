@@ -8,11 +8,9 @@ import {
 } from '../../../remotion/src/utils/visualParams';
 import { LYRIC_GLOW_DEFAULT, LYRIC_GLOW_MAX, LYRIC_GLOW_MIN, resolveIncomingStyle } from '../../../remotion/src/utils/segments';
 import { canDecodeAudioUrl } from '../../../remotion/src/utils/audioSources';
-import {
-  VISUAL_EFFECT_OPTIONS,
-  type VisualModifierId,
-} from '../types/studio';
-import { parseFxPreset, readFxPreset, type FxPreset } from '../state/fxPreset';
+import { usesFluidBackdrop } from '../../../remotion/src/effects/registry';
+import { VISUAL_EFFECT_OPTIONS, type VisualModifierId } from '../types/studio';
+import { parseFxPreset, readFxPreset, shownStage, stageOptions, type FxPreset } from '../state/fxPreset';
 import { usePlaylistSegments } from '../state/usePlaylistSegments';
 import { useStudioStore } from '../state/useStudioStore';
 import { downloadJsonFile, useFloatingPanel } from './useFloatingPanel';
@@ -76,6 +74,10 @@ const paramMeta: Record<VisualParamKey, { label: string; unit: string; tone?: 'i
   bg_blur: { label: '背景模糊', unit: '%', tone: 'ivory' },
   bg_brightness: { label: '背景亮度', unit: '%', tone: 'ivory' },
   bg_source: { label: '背景来源', unit: '', tone: 'ivory' },
+  fluid_speed: { label: '流动速度', unit: '%', tone: 'blue' },
+  fluid_react: { label: '律动强度', unit: '%', tone: 'orange' },
+  fluid_saturation: { label: '鲜艳度', unit: '%', tone: 'ivory' },
+  fluid_brightness: { label: '背景亮度', unit: '%', tone: 'ivory' },
   lyrics_x: { label: '横向', unit: '%', tone: 'blue' },
   lyrics_y: { label: '纵向', unit: '%', tone: 'blue' },
   lyrics_scale: { label: '字号', unit: '%', tone: 'blue' },
@@ -169,8 +171,7 @@ export function FxCompanion({
     : activeSong?.has_file ? activeSong.file_path : activeSong?.has_audio ? activeSong.audio_path : '';
   const hasAudio = canDecodeAudioUrl(media);
   const hasCover = Boolean(activeSong?.has_cover || activeSong?.cover_url);
-  const coverMode = activeSong?.media_source === 'netease_cover' ||
-    Boolean(activeSong?.has_audio && !activeSong.has_file && !activeSong.has_normalized);
+  const hasMv = Boolean(activeSong?.has_file || activeSong?.has_normalized) && activeSong?.media_source !== 'netease_cover';
   const hasLyrics = activeSong?.lyrics_enabled !== false && Boolean(
     lyricsLines.length || (loadingLyrics && activeSong?.has_lyrics),
   );
@@ -359,13 +360,15 @@ export function FxCompanion({
     );
   };
 
-  const effect = preset?.visual_effect ?? 'mv';
-  const standingLyrics = effect === 'lyric_stage';
-  const options = VISUAL_EFFECT_OPTIONS;
-  const index = Math.max(0, options.findIndex(option => option.value === effect));
   const enabledModifiers = preset?.visual_modifiers ?? [];
   const has = (id: VisualModifierId) => enabledModifiers.includes(id);
-  const showCoverCard = effect !== 'mv' || coverMode || (!activeSong?.has_file && !activeSong?.has_normalized);
+  const effect = preset && activeSong ? shownStage(activeSong, preset.visual_effect, enabledModifiers) : 'mv';
+  const standingLyrics = effect === 'lyric_stage';
+  const options = activeSong ? stageOptions(activeSong) : VISUAL_EFFECT_OPTIONS;
+  const index = Math.max(0, options.findIndex(option => option.value === effect));
+  const showCoverCard = effect !== 'fluid' && (effect !== 'mv' || !hasMv);
+  const fluidBackdrop = Boolean(preset && usesFluidBackdrop(effect, preset.visual_params.bg_source, hasMv));
+  const showFluidCard = fluidBackdrop && (hasCover || effect === 'fluid');
   const showAudioMaster = amplitudeModifiers.some(has);
   const showGlow = glowModifiers.some(has);
   const anyParamModified = preset
@@ -583,20 +586,23 @@ export function FxCompanion({
                 title: standingLyrics ? '侧立封面' : '封面舞台',
                 code: 'COVER',
                 knobs: coverControls,
-                faders: standingLyrics ? ['stage_cover_tilt', 'stage_motion', 'bg_blur', 'stage_bg_brightness'] : ['bg_blur', 'bg_brightness'],
+                faders: [
+                  ...(standingLyrics ? ['stage_cover_tilt', 'stage_motion'] as const : []),
+                  ...(fluidBackdrop ? [] : ['bg_blur', standingLyrics ? 'stage_bg_brightness' : 'bg_brightness'] as const),
+                ],
                 missing: hasCover || standingLyrics ? undefined : '此曲目缺少封面',
                 extra: (
                   <div className="hud-option-group">
                     <span className="fx-companion-matrix-label">BACKGROUND SOURCE</span>
-                    <div className="hud-chip-grid hud-chip-grid-3">
+                    <div className="hud-chip-grid hud-chip-grid-2">
                       {([
-                        { value: 0, label: '自动' },
-                        { value: 1, label: '静态封面' },
-                        { value: 2, label: '动态 MV' },
+                        { value: 0, label: '自动', tooltip: standingLyrics ? '有 MV 时用 MV，没有时用流体' : '有 MV 时用静态封面，没有时用流体' },
+                        { value: 3, label: '流体', tooltip: '用封面颜色生成随音乐流动的背景' },
+                        { value: 1, label: '静态封面', tooltip: '用模糊的封面当背景' },
+                        { value: 2, label: '动态 MV', tooltip: hasMv ? '用模糊的 MV 当背景' : '此曲目暂无可用 MV 视频' },
                       ] as const).map(opt => {
-                        const hasVideoFile = Boolean(activeSong?.has_file || activeSong?.has_normalized) && activeSong?.media_source !== 'netease_cover';
                         const active = Math.round(preset.visual_params.bg_source) === opt.value;
-                        const disabled = groupBusy || (opt.value === 2 && !hasVideoFile);
+                        const disabled = groupBusy || (opt.value === 2 && !hasMv);
                         return (
                           <TactileButton
                             key={opt.value}
@@ -604,7 +610,7 @@ export function FxCompanion({
                             className="fx-mod-chip hud-chip"
                             aria-pressed={active}
                             disabled={disabled}
-                            title={opt.value === 2 && !hasVideoFile ? '此曲目暂无可用 MV 视频' : undefined}
+                            title={opt.tooltip}
                             data-testid={`fx-bg-source-${opt.value}`}
                             onClick={() => edit({
                               ...preset,
@@ -618,6 +624,15 @@ export function FxCompanion({
                     </div>
                   </div>
                 ),
+              })}
+              {showFluidCard && renderCard({
+                id: 'fluid',
+                title: '流体背景',
+                code: 'FLUID',
+                faders: hasAudio || activeBeatMap
+                  ? ['fluid_react', 'fluid_speed', 'fluid_saturation', 'fluid_brightness']
+                  : ['fluid_speed', 'fluid_saturation', 'fluid_brightness'],
+                missing: hasCover ? undefined : '此曲目缺少封面',
               })}
               {standingLyrics && renderCard({
                 id: 'lyric_stage',
@@ -672,7 +687,7 @@ export function FxCompanion({
                   </div>
                 ),
               })}
-              {has('beat_pulse') && (() => {
+              {effect !== 'fluid' && has('beat_pulse') && (() => {
                 const beatMode = Math.round(preset.visual_params.beat_mode ?? 0);
                 const beatTarget = Math.round(preset.visual_params.beat_target ?? 0);
                 const useBeatGrid = beatMode >= 1;

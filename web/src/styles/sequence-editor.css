@@ -1,6 +1,6 @@
 @layer components {
 .shell .full-edit.sequence-review {
-  --sequence-controls-space: 138px;
+  --sequence-controls-space: 154px;
 }
 
 .shell .sequence-review .sequence-monitor .monitor-module-header {
@@ -187,6 +187,456 @@
 .shell .sequence-review .sequence-clip-transport {
   margin-inline-start: 0;
   flex-shrink: 0;
+}
+
+.shell .sequence-review .sequence-transport-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.shell .sequence-review .sequence-lane-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.shell .sequence-review .sequence-lanes-key,
+.shell .sequence-review .sequence-snap-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--key-h-s);
+  min-height: var(--key-h-s);
+  padding: 0 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
+}
+
+.shell .sequence-review .sequence-snap-key {
+  width: var(--key-h-s);
+  padding: 0;
+}
+
+.shell .sequence-review .sequence-lanes-key.is-active,
+.shell .sequence-review .sequence-snap-key.is-active {
+  border-color: color-mix(in srgb, var(--accent, var(--led-amber)) 68%, var(--border));
+  color: var(--accent, var(--led-amber));
+}
+
+/* Unified 60px NLE timeline frame (shared by Track Edit, Sequence 1T, and Sequence 2T): 16px ruler + 44px track body */
+.sequence-nle {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-rows: 16px 44px;
+  height: 60px;
+  min-height: 60px;
+  max-height: 60px;
+  width: 100%;
+  border-radius: var(--radius-sm, 6px);
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--border-hair, #2b3432);
+  background: var(--tape-well, #0d1312);
+  overflow: visible;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.sequence-nle-corner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: color-mix(in srgb, #9fb0ab 78%, transparent);
+  background: #0a0f0e;
+  border-top-left-radius: var(--radius-sm, 6px);
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  user-select: none;
+}
+
+.sequence-ruler {
+  position: relative;
+  width: 100%;
+  height: 16px;
+  background: #0c1211;
+  border-top-right-radius: var(--radius-sm, 6px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.sequence-ruler-tick {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: linear-gradient(to top, rgba(255, 255, 255, 0.28) 0 5px, transparent 5px);
+  pointer-events: none;
+}
+
+.sequence-ruler-tick > span {
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  font-size: 8.5px;
+  line-height: 10px;
+  color: rgba(203, 218, 213, 0.72);
+  white-space: nowrap;
+}
+
+.sequence-playhead-cap {
+  position: absolute;
+  bottom: 0;
+  width: 9px;
+  height: 6px;
+  transform: translateX(-4px);
+  background: #e1ffec;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 0 3px rgba(141, 227, 185, 0.75));
+  pointer-events: none;
+  z-index: 4;
+}
+
+.sequence-ruler-scrub {
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1;
+}
+
+.sequence-nle-gutter {
+  display: flex;
+  flex-direction: column;
+  height: 44px;
+  background: #0a0f0e;
+  border-bottom-left-radius: var(--radius-sm, 6px);
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  user-select: none;
+}
+
+.sequence-gutter-lane {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: rgba(185, 202, 197, 0.72);
+}
+
+.sequence-gutter-lane[data-lane="A"] {
+  color: #5eead4;
+}
+
+.sequence-gutter-lane[data-lane="B"] {
+  color: var(--accent, #f97316);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.shell .sequence-nle .scrubber-track.sequence-nle-body {
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  border: 0;
+  border-radius: 0 0 var(--radius-sm, 6px) 0;
+  box-shadow: none;
+  margin: 0;
+}
+
+.shell .sequence-review .sequence-nle-body .sequence-tape-hint {
+  bottom: calc(100% + 20px);
+}
+
+.shell .sequence-review .sequence-nle-body .scrubber-head {
+  z-index: 7;
+  pointer-events: none;
+}
+
+.sequence-dual-lanes {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #0e1413;
+  cursor: ew-resize;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.sequence-lane {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.sequence-lane + .sequence-lane {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sequence-lane-clip {
+  position: absolute;
+  z-index: 4;
+  inset-block: 1.5px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, #5eead4 46%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, #14b8a6 28%, #101b19), color-mix(in srgb, #0f766e 22%, #0c1413));
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  transition: border-color 110ms ease, box-shadow 110ms ease;
+}
+
+.sequence-lane-clip[data-lane="B"] {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, #f97316) 30%, #1e140f), color-mix(in srgb, var(--accent, #f97316) 20%, #150e0a));
+  border-color: color-mix(in srgb, var(--accent, #f97316) 54%, transparent);
+}
+
+.sequence-lane-clip.is-draggable {
+  cursor: grab;
+}
+
+.sequence-lane-clip:focus-visible {
+  outline: 1.5px solid var(--tape-selection-edge, #fff);
+  outline-offset: -1px;
+}
+
+.sequence-lane-clip[data-dragging="true"] {
+  cursor: grabbing;
+  border-color: var(--tape-selection-edge, #fff);
+  box-shadow: inset 0 0 0 1px var(--tape-selection-edge, #fff), 0 0 8px rgba(255, 255, 255, 0.2);
+}
+
+.sequence-lane-clip[data-selected="true"] {
+  border-color: var(--tape-selection-edge, #fff);
+  box-shadow: inset 0 1px 0 var(--tape-selection-edge, #fff), inset 0 -1px 0 var(--tape-selection-edge, #fff);
+}
+
+.sequence-lane-clip-label {
+  position: relative;
+  z-index: 2;
+  font-size: 9.5px;
+  line-height: 1;
+  font-weight: 600;
+  color: rgba(244, 248, 247, 0.94);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+/* Per-clip embedded left/right IN/OUT edge trim handles */
+.sequence-clip-edge {
+  position: absolute;
+  z-index: 5;
+  inset-block: 0;
+  width: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 110ms ease, background-color 110ms ease;
+}
+
+.sequence-clip-edge[data-edge="in"] {
+  inset-inline-start: 0;
+}
+
+.sequence-clip-edge[data-edge="out"] {
+  inset-inline-end: 0;
+}
+
+.sequence-clip-edge::after {
+  content: "";
+  position: absolute;
+  inset-block: 2px;
+  width: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.sequence-clip-edge[data-edge="in"]::after {
+  left: 1px;
+}
+
+.sequence-clip-edge[data-edge="out"]::after {
+  right: 1px;
+}
+
+.sequence-lane-clip:hover .sequence-clip-edge,
+.sequence-lane-clip[data-selected="true"] .sequence-clip-edge,
+.sequence-clip-edge:hover,
+.sequence-clip-edge:focus-visible {
+  opacity: 0.72;
+}
+
+.sequence-clip-edge:hover,
+.sequence-clip-edge:focus-visible {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.16);
+  outline: none;
+}
+
+/* Draggable Fade-In / Fade-Out corner dots */
+.sequence-fade-handle {
+  position: absolute;
+  z-index: 6;
+  top: 1px;
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 1px solid rgba(15, 23, 21, 0.85);
+  border-radius: 999px;
+  background: #fff;
+  transform: translateX(-3px);
+  cursor: ew-resize;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 110ms ease, transform 110ms ease, background-color 110ms ease;
+}
+
+.sequence-fade-handle[data-edge="out"] {
+  transform: translateX(3px);
+}
+
+.sequence-fade-handle[data-active="true"] {
+  opacity: 0.65;
+}
+
+.sequence-lane-clip:hover .sequence-fade-handle,
+.sequence-lane-clip[data-selected="true"] .sequence-fade-handle,
+.sequence-fade-handle:hover,
+.sequence-fade-handle:focus-visible {
+  opacity: 1;
+}
+
+.sequence-fade-handle:hover,
+.sequence-fade-handle:focus-visible {
+  background: var(--accent, #f97316);
+  border-color: #fff;
+  outline: none;
+}
+
+.sequence-snap-guide {
+  position: absolute;
+  z-index: 8;
+  inset-block: 0;
+  width: 1.5px;
+  background: #5eead4;
+  box-shadow: 0 0 6px rgba(94, 234, 212, 0.85);
+  pointer-events: none;
+}
+
+.sequence-overlap-ramp {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  pointer-events: none;
+}
+
+.sequence-overlap-ramp svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sequence-lane-downbeats {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  height: 4px;
+  pointer-events: none;
+}
+
+.sequence-lane[data-lane="A"] .sequence-lane-downbeats {
+  inset-block-end: 0;
+}
+
+.sequence-lane[data-lane="B"] .sequence-lane-downbeats {
+  inset-block-start: 0;
+}
+
+.sequence-lane-downbeat-tick {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: color-mix(in srgb, #4ade80 80%, transparent);
+}
+
+.sequence-dual-overlays {
+  z-index: 5;
+}
+
+.sequence-overlap-zone {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  background: color-mix(in srgb, var(--accent, #f97316) 14%, transparent);
+  border-inline: 1px dashed color-mix(in srgb, var(--accent, #f97316) 62%, transparent);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sequence-overlap-cut {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 1px;
+  background: color-mix(in srgb, #fff 78%, transparent);
+  pointer-events: none;
+}
+
+.sequence-overlap-tag {
+  position: relative;
+  z-index: 2;
+  padding: 0 3px;
+  border: 1px solid color-mix(in srgb, var(--accent, #f97316) 55%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--bg-well, #0d1211) 92%, transparent);
+  color: var(--accent, #f97316);
+  font-size: 7.5px;
+  font-weight: 700;
+  line-height: 11px;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.sequence-overlap-tag:hover,
+.sequence-overlap-tag:focus-visible {
+  background: var(--accent, #f97316);
+  color: #fff;
+  outline: none;
+}
+
+[data-theme="dark"] .sequence-nle {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="dark"] .sequence-playhead-cap {
+  background: #fff;
+  filter: none;
 }
 
 @container (max-width: 520px) {

@@ -57,7 +57,6 @@ export const LyricGlowTransition: React.FC<{
           <div data-lyric-glow-copy="" style={{
             position: 'relative', display: 'flex', flexWrap: 'wrap', justifyContent: 'center',
             alignItems: 'baseline', maxWidth: '86%', gap: '0.06em',
-            fontFamily: '"Noto Serif SC", "Songti SC", "Source Han Serif SC", SimSun, Georgia, serif',
             fontSize: size, lineHeight: 1.25, fontWeight: 700, letterSpacing: '0.09em',
             color: '#f2f8ff', textAlign: 'center',
           }}>

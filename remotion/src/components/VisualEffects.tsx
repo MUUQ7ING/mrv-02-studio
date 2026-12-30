@@ -5,6 +5,7 @@ import type { VisualParams } from '../types/generated';
 import { defaultVisualParams, resolveVisualParams } from '../utils/visualParams';
 import { canDecodeAudioUrl } from '../utils/audioSources';
 import { AudioCoverStage } from './AudioCoverStage';
+import { FluidBackdrop } from './FluidBackdrop';
 import { SpectrumTerrain } from './SpectrumTerrain';
 import { AudioDrivenEffect } from '../effects/AudioDrivenEffect';
 import { LyricStageEffect } from '../effects/LyricStageEffect';
@@ -19,6 +20,7 @@ import {
 export type VisualEffectType =
   | 'auto'
   | 'mv'
+  | 'fluid'
   | 'cover'
   | 'vinyl_sleeve'
   | 'none'
@@ -148,15 +150,24 @@ export const VisualEffects: React.FC<VisualEffectsProps> = ({
     );
   }
 
-  if (resolvedEffect === 'mv') {
+  if (resolvedEffect === 'mv' || resolvedEffect === 'fluid') {
     const videoStage = (
       <AbsoluteFill>
-        {children}
+        {resolvedEffect === 'fluid' && coverUrl ? (
+          <>
+            {/* Kept mounted because a video source also carries the song's audio. */}
+            <AbsoluteFill style={{ opacity: 0, pointerEvents: 'none' }}>{children}</AbsoluteFill>
+            <FluidBackdrop coverUrl={coverUrl} startSec={startSec} params={params} />
+          </>
+        ) : (
+          children
+        )}
         {backdrop}
       </AbsoluteFill>
     );
     return wrapScreenModifiers(
-      hasBeatPulse && hasAudio ? (
+      // The fluid already breathes with the beat; pulsing the whole frame on top would make it jolt.
+      resolvedEffect === 'mv' && hasBeatPulse && hasAudio ? (
         <AudioDrivenEffect mode="beat_pulse" audioSrc={audioSrc} startSec={startSec} params={params}>
           {videoStage}
         </AudioDrivenEffect>
@@ -186,6 +197,7 @@ export const VisualEffects: React.FC<VisualEffectsProps> = ({
           float3d={hasFloat3d}
           showParticles={false}
           backdropOverlay={terrain}
+          hasVideo={hasVideo}
           params={params}
         >
           {children}
@@ -240,6 +252,7 @@ export const VisualEffects: React.FC<VisualEffectsProps> = ({
         hasBeatPulse={hasBeatPulse}
         hasFloat3d={hasFloat3d}
         hasVinylSleeve={hasVinylSleeve}
+        hasVideo={hasVideo}
         params={params}
         backdrop={backdrop}
       >
@@ -261,6 +274,7 @@ export const VisualEffects: React.FC<VisualEffectsProps> = ({
           vinylSpin={showRadial}
           showParticles={!activeModifiers.has('background_particles')}
           backdropOverlay={backdrop}
+          hasVideo={hasVideo}
           params={params}
         >
           {children}
@@ -268,25 +282,6 @@ export const VisualEffects: React.FC<VisualEffectsProps> = ({
 
         {flowLyrics}
       </AbsoluteFill>,
-    );
-  }
-
-  if (isCoverMode && (hasBeatPulse || hasFloat3d || showRadial)) {
-    return wrapScreenModifiers(
-      <AudioCoverStage
-        audioSrc={audioSrc}
-        startSec={startSec}
-        coverUrl={coverUrl}
-        coverBrightness={1}
-        animateBeat={hasBeatPulse}
-        float3d={hasFloat3d}
-        vinylSpin={showRadial}
-        showParticles={false}
-        backdropOverlay={backdrop}
-        params={params}
-      >
-        {children}
-      </AudioCoverStage>,
     );
   }
 
@@ -316,6 +311,7 @@ export const VisualEffects: React.FC<VisualEffectsProps> = ({
         float3d={true}
         showParticles={false}
         backdropOverlay={backdrop}
+        hasVideo={hasVideo}
         params={params}
       >
         {children}

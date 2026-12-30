@@ -1,11 +1,11 @@
 import { Magnet } from 'lucide-react';
 import { editingRatio } from './workstation3d/coordinates';
 import { shortcutAria, useShortcuts } from '../state/shortcuts';
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { snapTimeToBeat } from '../../../remotion/src/utils/beatAlign';
 import { useSnapToBeat } from '../state/rhythmPrefs';
 import { usePlaybackTime, useStudioStore } from '../state/useStudioStore';
-import { fmtSec, parseSec } from '../utils/time';
+import { computeTimeRulerTicks, fmtSec, parseSec } from '../utils/time';
 import { IconKey } from './ui/IconKey';
 import { TapeWaveform } from './TapeWaveform';
 import { TactileButton } from './ui/TactileButton';
@@ -14,6 +14,18 @@ function ScrubberPlayhead({ winStart, winSpan }: { winStart: number; winSpan: nu
   const trimCurrentSec = usePlaybackTime();
   const pct = Math.max(0, Math.min(100, ((trimCurrentSec - winStart) / winSpan) * 100));
   return <div className="scrubber-head" style={{ left: `${pct}%` }} />;
+}
+
+function ScrubberPlayheadCap({ winStart, winSpan }: { winStart: number; winSpan: number }) {
+  const trimCurrentSec = usePlaybackTime();
+  const pct = Math.max(0, Math.min(100, ((trimCurrentSec - winStart) / winSpan) * 100));
+  return (
+    <span
+      className="sequence-playhead-cap"
+      style={{ left: `min(${pct}%, calc(100% - 2px))` }}
+      aria-hidden="true"
+    />
+  );
 }
 
 export function TapeScrubber({
@@ -26,9 +38,10 @@ export function TapeScrubber({
   const {
     activeClip,
     activeIdx,
-    activeMediaUrl,
+    activePlaybackUrl,
     activeBeatMap,
     trimTotalSec,
+    setFallbackDuration,
     isPlaying,
     trimLoopPlaying,
     setTrimLoopPlaying,
@@ -47,8 +60,10 @@ export function TapeScrubber({
   const seek = previewTransport?.seek ?? seekTo;
   const playing = previewTransport?.playing ?? isPlaying;
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const rulerDrag = useRef<number | null>(null);
   const projectedDrag = useRef<number | null>(null);
   const draggingHandleRef = useRef<'in' | 'out' | null>(null);
+  const [draggingHandle, setDraggingHandle] = useState<'in' | 'out' | null>(null);
   const [viewWindow, setViewWindow] = useState<{ start: number; end: number } | null>(null);
 
   const startSec = parseSec(activeClip?.start);
@@ -57,12 +72,13 @@ export function TapeScrubber({
 
   useEffect(() => {
     setViewWindow(null);
-  }, [activeIdx, activeMediaUrl]);
+  }, [activeIdx, activePlaybackUrl]);
 
   const winStart = viewWindow ? Math.max(0, Math.min(total - 0.5, viewWindow.start)) : 0;
   const winEnd = viewWindow ? Math.max(winStart + 0.5, Math.min(total, viewWindow.end)) : total;
   const winSpan = Math.max(0.5, winEnd - winStart);
   const zoomFactor = total / winSpan;
+  const rulerTicks = useMemo(() => computeTimeRulerTicks(winStart, winEnd), [winStart, winEnd]);
 
   const toPct = (sec: number) => ((sec - winStart) / winSpan) * 100;
   const leftRawPct = toPct(startSec);
@@ -141,6 +157,7 @@ export function TapeScrubber({
     const onUp = () => {
       if (!draggingHandleRef.current) return;
       draggingHandleRef.current = null;
+      setDraggingHandle(null);
       commitHistoryTransaction();
     };
     window.addEventListener('mousemove', onMove);
@@ -175,85 +192,132 @@ export function TapeScrubber({
 
   return (
     <div className="scrubber-box" data-testid="tape-scrubber">
-      <div
-        ref={trackRef}
-        className="scrubber-track"
-        onClick={onTrackClick}
-        onPointerDown={event => {
-          if (event.button !== 0 || !event.currentTarget.closest('[data-workstation3d]') ||
-              (event.target as Element).closest('.scrubber-handle')) return;
-          projectedDrag.current = event.pointerId;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          seek(winStart + editingRatio(event.currentTarget, event, 'x') * winSpan);
-        }}
-        onPointerMove={event => {
-          if (projectedDrag.current === event.pointerId) seek(winStart + editingRatio(event.currentTarget, event, 'x') * winSpan);
-        }}
-        onLostPointerCapture={() => { projectedDrag.current = null; }}
-      >
-        <TapeWaveform
-          index={activeIdx}
-          mediaUrl={activeMediaUrl}
-          duration={trimTotalSec}
-          beatMap={activeBeatMap}
-          viewStart={winStart}
-          viewEnd={winEnd}
-          beatClipRange={endSec > startSec ? { start: startSec, end: endSec } : null}
-          showBeatLines={zoomFactor > 1.05}
-        />
-        {rangeVisible && (
-          <div
-            className="scrubber-range"
-            style={{ left: `${leftPct}%`, width: `${Math.max(0.8, rightPct - leftPct)}%` }}
+      <div className="sequence-nle tape-nle" data-testid="tape-nle-timeline">
+        <div className="sequence-nle-corner mono" aria-hidden="true">TC</div>
+        <div
+          className="sequence-ruler"
+          data-testid="tape-timeline-ruler"
+          onPointerDown={event => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            rulerDrag.current = event.pointerId;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            seek(winStart + editingRatio(event.currentTarget, event, 'x') * winSpan);
+          }}
+          onPointerMove={event => {
+            if (rulerDrag.current === event.pointerId) {
+              seek(winStart + editingRatio(event.currentTarget, event, 'x') * winSpan);
+            }
+          }}
+          onPointerUp={event => {
+            if (rulerDrag.current === event.pointerId) {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
+              rulerDrag.current = null;
+            }
+          }}
+          onPointerCancel={() => { rulerDrag.current = null; }}
+          onLostPointerCapture={() => { rulerDrag.current = null; }}
+        >
+          {rulerTicks.map(tick => (
+            <span
+              key={tick.seconds}
+              className="sequence-ruler-tick mono"
+              style={{ left: `${toPct(tick.seconds)}%` }}
+              aria-hidden="true"
+            >
+              <span>{tick.label}</span>
+            </span>
+          ))}
+          <ScrubberPlayheadCap winStart={winStart} winSpan={winSpan} />
+        </div>
+        <div className="sequence-nle-gutter mono" aria-hidden="true">
+          <span className="sequence-gutter-lane" data-lane="M">M</span>
+        </div>
+        <div
+          ref={trackRef}
+          className="scrubber-track sequence-nle-body"
+          onClick={onTrackClick}
+          onPointerDown={event => {
+            if (event.button !== 0 || !event.currentTarget.closest('[data-workstation3d]') ||
+                (event.target as Element).closest('.scrubber-handle')) return;
+            projectedDrag.current = event.pointerId;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            seek(winStart + editingRatio(event.currentTarget, event, 'x') * winSpan);
+          }}
+          onPointerMove={event => {
+            if (projectedDrag.current === event.pointerId) seek(winStart + editingRatio(event.currentTarget, event, 'x') * winSpan);
+          }}
+          onLostPointerCapture={() => { projectedDrag.current = null; }}
+        >
+          <TapeWaveform
+            index={activeIdx}
+            mediaUrl={activePlaybackUrl}
+            duration={trimTotalSec}
+            beatMap={activeBeatMap}
+            viewStart={winStart}
+            viewEnd={winEnd}
+            beatClipRange={endSec > startSec ? { start: startSec, end: endSec } : null}
+            showBeatLines={zoomFactor > 1.05}
+            onWaveformDuration={setFallbackDuration}
           />
-        )}
-        <ScrubberPlayhead winStart={winStart} winSpan={winSpan} />
-        {inVisible && (
-          <div
-            className="scrubber-handle in"
-            data-testid="scrubber-handle-in"
-            title={
-              activeBeatMap
-                ? snapToBeat
-                  ? '拖动吸附强拍 · 按住 Alt 临时关闭吸附'
-                  : '自由拖动 · 按住 Alt 临时开启吸附'
-                : undefined
-            }
-            style={{ left: `clamp(9px, ${leftPct}%, 100%)` }}
-            onClick={(e) => e.stopPropagation()}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (!draggingHandleRef.current) beginHistoryTransaction();
-              draggingHandleRef.current = 'in';
-            }}
-          >
-            I
-          </div>
-        )}
-        {outVisible && (
-          <div
-            className="scrubber-handle out"
-            data-testid="scrubber-handle-out"
-            title={
-              activeBeatMap
-                ? snapToBeat
-                  ? '拖动吸附强拍 · 按住 Alt 临时关闭吸附'
-                  : '自由拖动 · 按住 Alt 临时开启吸附'
-                : undefined
-            }
-            style={{ left: `clamp(0px, ${rightPct}%, calc(100% - 9px))` }}
-            onClick={(e) => e.stopPropagation()}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (!draggingHandleRef.current) beginHistoryTransaction();
-              draggingHandleRef.current = 'out';
-            }}
-          >
-            O
-          </div>
-        )}
+          {rangeVisible && (
+            <div
+              className="scrubber-range"
+              style={{ left: `${leftPct}%`, width: `${Math.max(0.8, rightPct - leftPct)}%` }}
+            />
+          )}
+          <ScrubberPlayhead winStart={winStart} winSpan={winSpan} />
+          {inVisible && (
+            <div
+              className="scrubber-handle in"
+              data-testid="scrubber-handle-in"
+              data-dragging={draggingHandle === 'in' ? 'true' : 'false'}
+              aria-label="拖动调整入点"
+              data-control-tooltip={
+                activeBeatMap
+                  ? snapToBeat
+                    ? '拖动调整入点（已开启强拍吸附 · 按住 ⌥ Option / Alt 临时关闭）'
+                    : '拖动调整入点（自由拖动 · 按住 ⌥ Option / Alt 临时开启吸附）'
+                  : '拖动调整入点'
+              }
+              style={{ left: `clamp(8px, ${leftPct}%, 100%)` }}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!draggingHandleRef.current) beginHistoryTransaction();
+                draggingHandleRef.current = 'in';
+                setDraggingHandle('in');
+              }}
+            />
+          )}
+          {outVisible && (
+            <div
+              className="scrubber-handle out"
+              data-testid="scrubber-handle-out"
+              data-dragging={draggingHandle === 'out' ? 'true' : 'false'}
+              aria-label="拖动调整出点"
+              data-control-tooltip={
+                activeBeatMap
+                  ? snapToBeat
+                    ? '拖动调整出点（已开启强拍吸附 · 按住 ⌥ Option / Alt 临时关闭）'
+                    : '拖动调整出点（自由拖动 · 按住 ⌥ Option / Alt 临时开启吸附）'
+                  : '拖动调整出点'
+              }
+              style={{ left: `clamp(0px, ${rightPct}%, calc(100% - 8px))` }}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!draggingHandleRef.current) beginHistoryTransaction();
+                draggingHandleRef.current = 'out';
+                setDraggingHandle('out');
+              }}
+            />
+          )}
+        </div>
       </div>
 
       <div className="transport-row">

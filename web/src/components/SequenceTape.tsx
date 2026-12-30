@@ -1,14 +1,101 @@
 import { AlertTriangle, Check, Magnet } from 'lucide-react';
 import { captureEditingCoordinates, editingRatio } from './workstation3d/coordinates';
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ExpandedSegment } from '../../../remotion/src/utils/segments';
+import { formatTrackIndex, resolveDisplayIndex } from '../../../remotion/src/utils/indexOrder';
 import { getBeats, loadPreviewWaveform, type PreviewWaveform } from '../api/client';
 import type { BeatMap } from '../types/studio';
 import type { createExternalStore } from '../state/externalStore';
+import { useSnapToBeat } from '../state/rhythmPrefs';
 import { useStudioStore } from '../state/useStudioStore';
 import { fmtSec, parseSec } from '../utils/time';
 import { TapeWaveformDisplay, type WaveformSpan } from './TapeWaveform';
+
+const TRACK_LANES_STORAGE_KEY = 'mrv_sequence_track_lanes';
+type SequenceTrackLanes = '1T' | '2T';
+type TrackLane = 'A' | 'B';
+
+function readTrackLanes(): SequenceTrackLanes {
+  try {
+    const saved = window.localStorage.getItem(TRACK_LANES_STORAGE_KEY);
+    if (saved === '1T' || saved === '2T') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return '1T';
+}
+
+function laneForSegmentIndex(segmentIndex: number): TrackLane {
+  return segmentIndex % 2 === 0 ? 'A' : 'B';
+}
+
+const RULER_STEPS_SEC = [1, 2, 5, 10, 15, 30, 60, 120, 300] as const;
+
+function computeRulerTicks(firstFrame: number, endFrame: number, fps: number): Array<{ frame: number; label: string }> {
+  const spanSec = Math.max(0.1, (endFrame - firstFrame) / Math.max(1, fps));
+  const stepSec = RULER_STEPS_SEC.find(step => spanSec / step <= 9) ?? 300;
+  const startSec = Math.ceil((firstFrame / fps) / stepSec) * stepSec;
+  const endSec = endFrame / fps;
+  const ticks: Array<{ frame: number; label: string }> = [];
+  for (let sec = startSec; sec <= endSec + 0.001; sec += stepSec) {
+    const mins = Math.floor(sec / 60);
+    const rem = Math.round(sec % 60);
+    ticks.push({
+      frame: Math.round(sec * fps),
+      label: `${mins}:${String(rem).padStart(2, '0')}`,
+    });
+  }
+  return ticks;
+}
+
+function snapOverlapToBeats(
+  candidateOverlapSec: number,
+  maxOverlapSec: number,
+  prevSeg: TapeSegment,
+  curSeg: TapeSegment,
+  bmA: BeatMap | null | undefined,
+  bmB: BeatMap | null | undefined,
+  fps: number,
+): number {
+  if (!bmA || candidateOverlapSec <= 0.02) return candidateOverlapSec;
+  const prevEndSrcSec = parseSec(prevSeg.clip.start) + prevSeg.durationFrames / fps;
+  const curStartSrcSec = parseSec(curSeg.clip.start);
+
+  // Use the incoming clip's first downbeat (or beat) near clip start as the alignment anchor.
+  let bRefOffset = 0;
+  if (bmB) {
+    const firstDownbeat = (bmB.downbeats || []).find(
+      t => Number.isFinite(t) && t >= curStartSrcSec - 0.02 && t <= curStartSrcSec + 2.5,
+    );
+    const firstBeat = (bmB.beats || []).find(
+      t => Number.isFinite(t) && t >= curStartSrcSec - 0.02 && t <= curStartSrcSec + 1.5,
+    );
+    const anchor = firstDownbeat ?? firstBeat;
+    if (anchor !== undefined) bRefOffset = Math.max(0, anchor - curStartSrcSec);
+  }
+
+  const targetASec = prevEndSrcSec - candidateOverlapSec + bRefOffset;
+  const findNearest = (list: number[] | undefined, tol: number): number | null => {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    let best: number | null = null;
+    let bestDist = tol;
+    for (const t of list) {
+      if (!Number.isFinite(t)) continue;
+      const d = Math.abs(t - targetASec);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = t;
+      }
+    }
+    return best;
+  };
+
+  const snappedA = findNearest(bmA.downbeats, 0.18) ?? findNearest(bmA.beats, 0.12);
+  if (snappedA === null) return candidateOverlapSec;
+  const snappedOverlap = prevEndSrcSec + bRefOffset - snappedA;
+  return Math.max(0, Math.min(maxOverlapSec, snappedOverlap));
+}
 
 type TapeSegment = ExpandedSegment & {
   start: number;
@@ -152,7 +239,7 @@ function useSequenceBeatMaps(segments: TapeSegment[]): Map<number, BeatMap | nul
   return beatMaps;
 }
 
-function useSequenceWaveforms(segments: TapeSegment[]) {
+function useSequenceWaveforms(segments: TapeSegment[], enabled: boolean) {
   const { mediaVersion, mediaSyncPending } = useStudioStore();
   const sources = useMemo(() => {
     const media = new Map<number, string>();
@@ -166,7 +253,7 @@ function useSequenceWaveforms(segments: TapeSegment[]) {
   const [result, setResult] = useState<{ key: string; waveforms: Map<number, PreviewWaveform>; loading: boolean }>();
 
   useEffect(() => {
-    if (mediaSyncPending || sources === '[]') return;
+    if (!enabled || mediaSyncPending || sources === '[]') return;
     const controller = new AbortController();
 
     async function load() {
@@ -186,12 +273,12 @@ function useSequenceWaveforms(segments: TapeSegment[]) {
 
     void load();
     return () => controller.abort();
-  }, [mediaSyncPending, requestKey, sources]);
+  }, [enabled, mediaSyncPending, requestKey, sources]);
 
   return !mediaSyncPending && result?.key === requestKey ? result : undefined;
 }
 
-function SequenceWaveform({ segments, fps, firstFrame, endFrame, beatMaps, showBeatLines, waveforms, loading }: {
+function SequenceWaveform({ segments, fps, firstFrame, endFrame, beatMaps, showBeatLines, waveforms, loading, lane }: {
   segments: TapeSegment[];
   fps: number;
   firstFrame: number;
@@ -200,13 +287,17 @@ function SequenceWaveform({ segments, fps, firstFrame, endFrame, beatMaps, showB
   showBeatLines: boolean;
   waveforms?: Map<number, PreviewWaveform>;
   loading: boolean;
+  lane?: TrackLane;
 }) {
   const spans = useMemo(() => {
     const visible: WaveformSpan[] = [];
     for (let i = 0; i < segments.length; i++) {
       const segment = segments[i];
+      if (lane && laneForSegmentIndex(i) !== lane) continue;
       const waveform = waveforms?.get(segment.songIndex);
-      const visSpan = getSegmentVisualSpan(segments, i);
+      const visSpan = lane
+        ? { start: segment.start, end: segment.start + segment.durationFrames }
+        : getSegmentVisualSpan(segments, i);
       const start = Math.max(firstFrame, visSpan.start);
       const end = Math.min(endFrame, visSpan.end);
       if (!waveform || end <= start) continue;
@@ -219,7 +310,7 @@ function SequenceWaveform({ segments, fps, firstFrame, endFrame, beatMaps, showB
       });
     }
     return visible;
-  }, [waveforms, fps, firstFrame, endFrame, segments]);
+  }, [waveforms, fps, firstFrame, endFrame, segments, lane]);
 
   const viewDuration = (endFrame - firstFrame) / fps;
   const sequenceBeatMap = useMemo<BeatMap | null>(() => {
@@ -231,9 +322,12 @@ function SequenceWaveform({ segments, fps, firstFrame, endFrame, beatMaps, showB
     const edgeTol = 0.018; // keep beats sitting right on the revealFrame boundary
     for (let i = 0; i < segments.length; i++) {
       const segment = segments[i];
+      if (lane && laneForSegmentIndex(i) !== lane) continue;
       const bm = beatMaps.get(segment.songIndex);
       if (!bm) continue;
-      const visSpan = getSegmentVisualSpan(segments, i);
+      const visSpan = lane
+        ? { start: segment.start, end: segment.start + segment.durationFrames }
+        : getSegmentVisualSpan(segments, i);
       const start = Math.max(firstFrame, visSpan.start);
       const end = Math.min(endFrame, visSpan.end);
       if (end <= start) continue;
@@ -278,13 +372,13 @@ function SequenceWaveform({ segments, fps, firstFrame, endFrame, beatMaps, showB
       highlights: [],
       key: null,
     };
-  }, [beatMaps, endFrame, firstFrame, fps, segments, showBeatLines, viewDuration]);
+  }, [beatMaps, endFrame, firstFrame, fps, segments, showBeatLines, viewDuration, lane]);
 
   return <TapeWaveformDisplay
     spans={spans}
     duration={viewDuration}
     loading={loading}
-    testId="sequence-tape-waveform"
+    testId={lane ? `sequence-tape-waveform-${lane.toLowerCase()}` : 'sequence-tape-waveform'}
     beatMap={sequenceBeatMap}
     showBeatLines={showBeatLines}
   />;
@@ -310,7 +404,35 @@ type TapeTrimDrag = {
   pointerX: (x: number, y: number) => number;
 };
 
-export function SequenceTape({ segments, fps, frames, positionStore, selectedIndex, focusClipRequest, onSeek, onTrimStart, onZoomChange, transportStart, transportEnd }: {
+type OverlapClipDrag = {
+  pointerId: number;
+  segmentIndex: number;
+  songIndex: number;
+  clipIndex: number;
+  prevSegmentIndex: number;
+  anchorX: number;
+  initialOverlapSec: number;
+  maxOverlapSec: number;
+  framesPerPixel: number;
+  pointerX: (x: number, y: number) => number;
+  dragging: boolean;
+};
+
+type FadeCornerDrag = {
+  pointerId: number;
+  segmentIndex: number;
+  songIndex: number;
+  clipIndex: number;
+  edge: 'in' | 'out';
+  anchorX: number;
+  initialSec: number;
+  maxSec: number;
+  framesPerPixel: number;
+  pointerX: (x: number, y: number) => number;
+  dragging: boolean;
+};
+
+export function SequenceTape({ segments, fps, frames, positionStore, selectedIndex, focusClipRequest, onSeek, onSelectClip, onAuditionOverlap, onTrimStart, onZoomChange, transportStart, transportEnd }: {
   segments: TapeSegment[];
   fps: number;
   frames: number;
@@ -318,19 +440,54 @@ export function SequenceTape({ segments, fps, frames, positionStore, selectedInd
   selectedIndex: number;
   focusClipRequest: number;
   onSeek: (frame: number) => void;
+  onSelectClip?: (songIndex: number, clipIndex: number) => void;
+  onAuditionOverlap?: (overlapStartFrame: number) => void;
   onTrimStart: () => void;
   onZoomChange?: (zoom: { factor: number; reset: () => void } | null) => void;
   transportStart?: ReactNode;
   transportEnd?: ReactNode;
 }) {
   const position = useSyncExternalStore(positionStore.subscribe, positionStore.getSnapshot);
-  const { alignSegmentJunction, setSequenceClipPoint } = useStudioStore();
+  const {
+    playlist,
+    alignSegmentJunction,
+    setSequenceClipPoint,
+    setSongAudioOverlap,
+    setSongAudioFade,
+    beginHistoryTransaction,
+    commitHistoryTransaction,
+  } = useStudioStore();
+  const [snapToBeat, setSnapToBeat] = useSnapToBeat();
+  const [trackLanes, setTrackLanes] = useState<SequenceTrackLanes>(readTrackLanes);
+  const toggleTrackLanes = () => {
+    setTrackLanes(prev => {
+      const next: SequenceTrackLanes = prev === '2T' ? '1T' : '2T';
+      try {
+        window.localStorage.setItem(TRACK_LANES_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const beatMaps = useSequenceBeatMaps(segments);
-  const waveformData = useSequenceWaveforms(segments);
+  const waveformData = useSequenceWaveforms(segments, trackLanes === '1T');
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const rulerDrag = useRef<number | null>(null);
   const projectedDrag = useRef<number | null>(null);
   const trimDrag = useRef<TapeTrimDrag | null>(null);
+  const overlapDrag = useRef<OverlapClipDrag | null>(null);
+  const fadeDrag = useRef<FadeCornerDrag | null>(null);
+  const [dragViewportLock, setDragViewportLock] = useState<{ firstFrame: number; endFrame: number } | null>(null);
+  const [snapGuideFrame, setSnapGuideFrame] = useState<number | null>(null);
   const [trimPreview, setTrimPreview] = useState<{ handle: TapeTrimHandle; seconds: number } | null>(null);
+  const [fadePreview, setFadePreview] = useState<{ edge: 'in' | 'out'; seconds: number; songTitle: string } | null>(null);
+  const [overlapPreview, setOverlapPreview] = useState<{
+    songTitle: string;
+    seconds: number;
+    beats: number | null;
+    snapped: boolean;
+  } | null>(null);
   const lastFocusRequest = useRef(focusClipRequest);
   const lastSelectedIndex = useRef(selectedIndex);
   const [hoverFrame, setHoverFrame] = useState<number | null>(null);
@@ -381,13 +538,20 @@ export function SequenceTape({ segments, fps, frames, positionStore, selectedInd
 
   const baseFirst = 0;
   const baseEnd = frames;
-  const firstFrame = viewWindow ? Math.max(baseFirst, Math.min(baseEnd - 1, Math.round(viewWindow.start))) : baseFirst;
-  const endFrame = viewWindow ? Math.max(firstFrame + 1, Math.min(baseEnd, Math.round(viewWindow.end))) : baseEnd;
+  const liveFirstFrame = viewWindow ? Math.max(baseFirst, Math.min(baseEnd - 1, Math.round(viewWindow.start))) : baseFirst;
+  const liveEndFrame = viewWindow ? Math.max(liveFirstFrame + 1, Math.min(baseEnd, Math.round(viewWindow.end))) : baseEnd;
+  // Lock px/frame scale during clip overlap drag so Track A stays pixel-stationary under the cursor.
+  const firstFrame = dragViewportLock ? dragViewportLock.firstFrame : liveFirstFrame;
+  const endFrame = dragViewportLock ? dragViewportLock.endFrame : liveEndFrame;
   const maxFrame = Math.max(firstFrame, endFrame - 1);
   const shownFrame = Math.max(firstFrame, Math.min(maxFrame, position));
   const frameRange = Math.max(1, maxFrame - firstFrame);
   const baseSpan = Math.max(1, baseEnd - baseFirst);
-  const wheelZoom = baseSpan / Math.max(1, endFrame - firstFrame);
+  const wheelZoom = baseSpan / Math.max(1, liveEndFrame - liveFirstFrame);
+  const rulerTicks = useMemo(
+    () => computeRulerTicks(firstFrame, endFrame, fps),
+    [firstFrame, endFrame, fps],
+  );
 
   useEffect(() => {
     const el = trackRef.current;
@@ -439,6 +603,9 @@ export function SequenceTape({ segments, fps, frames, positionStore, selectedInd
       frame: number;
       transStart: number;
       transEnd: number;
+      overlapStart: number;
+      overlapEnd: number;
+      overlapSec: number;
       label: string;
       warning: string | null;
       aligned: boolean | null;
@@ -449,17 +616,35 @@ export function SequenceTape({ segments, fps, frames, positionStore, selectedInd
       const segB = segments[i + 1];
       if (!segA || !segB || segA.blackAfterFrames > 0) continue;
       const junctionFrame = segA.revealFrame ?? segA.next;
+      const hasOverlap = segA.overlapAfterFrames > 0;
+      const overlapStart = hasOverlap ? segB.start : segA.next;
+      const overlapEnd = hasOverlap ? segA.start + segA.durationFrames : segA.next;
+      const overlapSec = hasOverlap ? segA.overlapAfterFrames / fps : 0;
       let transStart = segA.next;
       let transEnd = segA.next;
-      if (segA.transitionAfterFrames > 0) {
+      if (hasOverlap) {
+        const midpoint = overlapStart + Math.floor(segA.stepOverlapFrames / 2);
+        if (segA.transitionAfterFrames > 0) {
+          transStart = midpoint - Math.floor(segA.transitionAfterFrames / 2);
+          transEnd = transStart + segA.transitionAfterFrames;
+        } else if (segA.overlayAfterFrames > 0) {
+          transStart = midpoint - Math.floor(segA.overlayAfterFrames / 2);
+          transEnd = midpoint + Math.ceil(segA.overlayAfterFrames / 2);
+        } else {
+          transStart = midpoint;
+          transEnd = midpoint;
+        }
+      } else if (segA.transitionAfterFrames > 0) {
         transStart = segA.next;
         transEnd = segA.next + segA.transitionAfterFrames;
       } else if (segA.overlayAfterFrames > 0) {
         transStart = segA.next - Math.floor(segA.overlayAfterFrames / 2);
         transEnd = segA.next + Math.ceil(segA.overlayAfterFrames / 2);
       }
+      const spanStart = Math.min(transStart, overlapStart);
+      const spanEnd = Math.max(transEnd, overlapEnd);
       const isFocusedJunction = i === selectedIndex - 1 || i === selectedIndex;
-      if (!isFocusedJunction && (transEnd < firstFrame || transStart > endFrame)) continue;
+      if (!isFocusedJunction && (spanEnd < firstFrame || spanStart > endFrame)) continue;
       const bmA = beatMaps.get(segA.songIndex);
       const bmB = beatMaps.get(segB.songIndex);
       const srcA = parseSec(segA.clip.start) + (junctionFrame - segA.start) / fps;
@@ -487,6 +672,9 @@ export function SequenceTape({ segments, fps, frames, positionStore, selectedInd
         frame: junctionFrame,
         transStart,
         transEnd,
+        overlapStart,
+        overlapEnd,
+        overlapSec,
         label: `${segA.song.title} → ${segB.song.title}`,
         warning,
         aligned,
@@ -494,7 +682,7 @@ export function SequenceTape({ segments, fps, frames, positionStore, selectedInd
       });
     }
     return items;
-  }, [beatMaps, endFrame, firstFrame, fps, segments]);
+  }, [beatMaps, endFrame, firstFrame, fps, segments, selectedIndex]);
 
   const makeHandle = (segmentIndex: number, junctionIndex: number, edge: TrimEdge, frame: number): TapeTrimHandle => {
     const segment = segments[segmentIndex];
@@ -563,6 +751,262 @@ export function SequenceTape({ segments, fps, frames, positionStore, selectedInd
     setTrimPreview(null);
   };
 
+  const finishOverlapDrag = (commit: boolean) => {
+    const drag = overlapDrag.current;
+    if (!drag) return;
+    overlapDrag.current = null;
+    setOverlapPreview(null);
+    setDragViewportLock(null);
+    setSnapGuideFrame(null);
+    if (drag.dragging && commit) {
+      commitHistoryTransaction();
+    }
+  };
+
+  const finishFadeDrag = (commit: boolean) => {
+    const drag = fadeDrag.current;
+    if (!drag) return;
+    fadeDrag.current = null;
+    setFadePreview(null);
+    if (drag.dragging && commit) {
+      commitHistoryTransaction();
+    }
+  };
+
+  const startFadePointerDown = (
+    segmentIndex: number,
+    edge: 'in' | 'out',
+    event: ReactPointerEvent<HTMLButtonElement>,
+  ) => {
+    const track = trackRef.current;
+    const segment = segments[segmentIndex];
+    if (event.button !== 0 || !track || !segment || trimDrag.current || overlapDrag.current || fadeDrag.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const project = captureEditingCoordinates(track);
+    const pointerX = (x: number, y: number) => project(x, y).x;
+    const anchorX = pointerX(event.clientX, event.clientY);
+    const width = Math.max(1, track.closest('[data-workstation3d]') && !document.fullscreenElement
+      ? track.offsetWidth
+      : track.getBoundingClientRect().width);
+    const clipDurSec = segment.durationFrames / fps;
+    const maxSec = Math.min(15, Math.max(0.1, Math.round(clipDurSec * 100) / 100));
+    const prevSeg = segmentIndex > 0 ? segments[segmentIndex - 1] : null;
+    const nextSeg = segmentIndex < segments.length - 1 ? segments[segmentIndex + 1] : null;
+    const isSongBoundary = edge === 'in'
+      ? segment.clipIndex === 0
+      : (!nextSeg || nextSeg.songIndex !== segment.songIndex);
+    const clipField = edge === 'in' ? segment.clip.audio_fade_in : segment.clip.audio_fade_out;
+    const songField = isSongBoundary ? (edge === 'in' ? segment.song.audio_fade_in : segment.song.audio_fade_out) : undefined;
+    const currentField = typeof clipField === 'number' ? clipField : songField;
+    const fallbackOverlapSec = edge === 'in'
+      ? ((prevSeg?.overlapAfterFrames ?? 0) / fps)
+      : (segment.overlapAfterFrames / fps);
+    const initialSec = typeof currentField === 'number'
+      ? Math.min(maxSec, Math.max(0, currentField))
+      : Math.min(maxSec, fallbackOverlapSec > 0 ? fallbackOverlapSec : 0.8);
+    fadeDrag.current = {
+      pointerId: event.pointerId,
+      segmentIndex,
+      songIndex: segment.songIndex,
+      clipIndex: segment.clipIndex,
+      edge,
+      anchorX,
+      initialSec,
+      maxSec,
+      framesPerPixel: frameRange / width,
+      pointerX,
+      dragging: false,
+    };
+  };
+
+  const moveFadePointer = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = fadeDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaPx = drag.pointerX(event.clientX, event.clientY) - drag.anchorX;
+    if (!drag.dragging) {
+      if (Math.abs(deltaPx) < 3) return;
+      drag.dragging = true;
+      onTrimStart();
+      beginHistoryTransaction();
+      setHoverFrame(null);
+    }
+    const signedDeltaSec = ((drag.edge === 'in' ? deltaPx : -deltaPx) * drag.framesPerPixel) / fps;
+    const nextSec = Math.round(Math.max(0, Math.min(drag.maxSec, drag.initialSec + signedDeltaSec)) * 100) / 100;
+    setSongAudioFade(drag.songIndex, drag.edge, nextSec, drag.clipIndex);
+    const seg = segments[drag.segmentIndex];
+    if (seg) {
+      setFadePreview({ edge: drag.edge, seconds: nextSec, songTitle: seg.song.title });
+    }
+  };
+
+  const endFadePointer = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = fadeDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    finishFadeDrag(true);
+  };
+
+  const startClipPointerDown = (segmentIndex: number, event: ReactPointerEvent<HTMLDivElement>) => {
+    const track = trackRef.current;
+    if (event.button !== 0 || trimDrag.current || overlapDrag.current || fadeDrag.current || !track) return;
+    const segment = segments[segmentIndex];
+    const prevSeg = segmentIndex > 0 ? segments[segmentIndex - 1] : null;
+    const canDrag = Boolean(segment && prevSeg && prevSeg.blackAfterFrames === 0);
+    event.stopPropagation();
+    if (!canDrag || !segment || !prevSeg) {
+      if (segment) onSelectClip?.(segment.songIndex, segment.clipIndex);
+      return;
+    }
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const project = captureEditingCoordinates(track);
+    const pointerX = (x: number, y: number) => project(x, y).x;
+    const anchorX = pointerX(event.clientX, event.clientY);
+    const width = Math.max(1, track.closest('[data-workstation3d]') && !document.fullscreenElement
+      ? track.offsetWidth
+      : track.getBoundingClientRect().width);
+    const maxOverlapSec = Math.min(30, Math.floor(Math.min(prevSeg.durationFrames, segment.durationFrames) * 0.85) / fps);
+    const rawOverlap = segment.clipIndex > 0 ? segment.clip.audio_overlap : segment.song.audio_overlap;
+    const initialOverlapSec = typeof rawOverlap === 'number' && rawOverlap > 0
+      ? Math.min(maxOverlapSec, rawOverlap)
+      : 0;
+    overlapDrag.current = {
+      pointerId: event.pointerId,
+      segmentIndex,
+      songIndex: segment.songIndex,
+      clipIndex: segment.clipIndex,
+      prevSegmentIndex: segmentIndex - 1,
+      anchorX,
+      initialOverlapSec,
+      maxOverlapSec,
+      framesPerPixel: frameRange / width,
+      pointerX,
+      dragging: false,
+    };
+  };
+
+  const moveClipPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = overlapDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaPx = drag.pointerX(event.clientX, event.clientY) - drag.anchorX;
+    if (!drag.dragging) {
+      if (Math.abs(deltaPx) < 4) return;
+      drag.dragging = true;
+      setDragViewportLock({ firstFrame: liveFirstFrame, endFrame: liveEndFrame });
+      onTrimStart();
+      beginHistoryTransaction();
+      setHoverFrame(null);
+    }
+    const deltaSec = -(deltaPx * drag.framesPerPixel) / fps;
+    const rawOverlap = Math.max(0, Math.min(drag.maxOverlapSec, drag.initialOverlapSec + deltaSec));
+    let nextOverlap = rawOverlap;
+    const prevSeg = segments[drag.prevSegmentIndex];
+    const curSeg = segments[drag.segmentIndex];
+    let snapped = false;
+    let guide: number | null = null;
+    const snapTolSec = Math.max(0.06, (drag.framesPerPixel * 6) / fps);
+    const prevEndFrame = prevSeg ? prevSeg.start + prevSeg.durationFrames : 0;
+    if (!event.altKey && prevSeg && curSeg) {
+      if (rawOverlap <= snapTolSec) {
+        nextOverlap = 0;
+        snapped = rawOverlap > 0.005;
+        guide = prevEndFrame;
+      } else {
+        const playheadOverlapSec = (prevEndFrame - shownFrame) / fps;
+        if (
+          playheadOverlapSec > 0.02 &&
+          playheadOverlapSec <= drag.maxOverlapSec &&
+          Math.abs(rawOverlap - playheadOverlapSec) <= snapTolSec
+        ) {
+          nextOverlap = playheadOverlapSec;
+          snapped = true;
+          guide = shownFrame;
+        } else if (snapToBeat && nextOverlap > 0.02) {
+          nextOverlap = snapOverlapToBeats(
+            nextOverlap,
+            drag.maxOverlapSec,
+            prevSeg,
+            curSeg,
+            beatMaps.get(prevSeg.songIndex),
+            beatMaps.get(curSeg.songIndex),
+            fps,
+          );
+          if (Math.abs(nextOverlap - rawOverlap) > 0.002) {
+            snapped = true;
+            guide = prevEndFrame - Math.round(nextOverlap * fps);
+          }
+        }
+      }
+    }
+    setSnapGuideFrame(guide);
+    const rounded = Math.round(nextOverlap * 100) / 100;
+    setSongAudioOverlap(drag.songIndex, rounded > 0 ? rounded : null, drag.clipIndex);
+    if (curSeg) {
+      const prevBm = prevSeg ? beatMaps.get(prevSeg.songIndex) : null;
+      const outBpm = prevSeg?.song.bpm ?? (prevBm && prevBm.bpm > 0 ? prevBm.bpm : null);
+      const beats = outBpm && outBpm > 0 && rounded > 0
+        ? Math.round(((rounded * outBpm) / 60) * 10) / 10
+        : null;
+      setOverlapPreview({ songTitle: curSeg.song.title, seconds: rounded, beats, snapped });
+    }
+  };
+
+  const nudgeClipOverlap = (segmentIndex: number, nextOverlapSec: number | null) => {
+    const segment = segments[segmentIndex];
+    const prevSeg = segmentIndex > 0 ? segments[segmentIndex - 1] : null;
+    if (!segment || !prevSeg) return;
+    const maxOverlapSec = Math.min(30, Math.floor(Math.min(prevSeg.durationFrames, segment.durationFrames) * 0.85) / fps);
+    const clamped = nextOverlapSec === null
+      ? null
+      : Math.round(Math.max(0, Math.min(maxOverlapSec, nextOverlapSec)) * 100) / 100;
+    onTrimStart();
+    beginHistoryTransaction();
+    try {
+      setSongAudioOverlap(segment.songIndex, clamped && clamped > 0 ? clamped : null, segment.clipIndex);
+    } finally {
+      commitHistoryTransaction();
+    }
+  };
+
+  const handleClipKeyDown = (segmentIndex: number, canDrag: boolean, event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!canDrag) return;
+    const segment = segments[segmentIndex];
+    if (!segment) return;
+    const rawOverlap = segment.clipIndex > 0 ? segment.clip.audio_overlap : segment.song.audio_overlap;
+    const current = typeof rawOverlap === 'number' && rawOverlap > 0
+      ? rawOverlap
+      : 0;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      event.stopPropagation();
+      const step = event.shiftKey ? 0.5 : 0.1;
+      const delta = event.key === 'ArrowLeft' ? step : -step;
+      nudgeClipOverlap(segmentIndex, current + delta);
+    } else if (event.key === '0' || event.key === 'Backspace' || event.key === 'Delete') {
+      event.preventDefault();
+      event.stopPropagation();
+      nudgeClipOverlap(segmentIndex, null);
+    }
+  };
+
+  const endClipPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = overlapDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (!drag.dragging) {
+      const seg = segments[drag.segmentIndex];
+      if (seg) onSelectClip?.(seg.songIndex, seg.clipIndex);
+    }
+    finishOverlapDrag(true);
+  };
+
   const editJunctions = visibleJunctions.filter(j => (
     j.frame >= firstFrame && j.frame <= endFrame && (j.index === selectedIndex || j.index + 1 === selectedIndex)
   ));
@@ -617,165 +1061,674 @@ export function SequenceTape({ segments, fps, frames, positionStore, selectedInd
   return (
     <>
       <div
-        ref={trackRef}
-        className="scrubber-track sequence-tape-track"
-        onPointerMove={event => {
-          if (event.pointerType === 'touch' || trimDrag.current) return;
-          const ratio = editingRatio(event.currentTarget, event, 'x');
-          setHoverFrame(firstFrame + Math.round(ratio * (maxFrame - firstFrame)));
-        }}
-        onPointerLeave={() => setHoverFrame(null)}
+        className="sequence-nle"
+        data-lanes={trackLanes}
+        data-testid="sequence-tape-track"
       >
-        <div className="sequence-segment-marks" aria-hidden="true">
-          {segments.map((segment, index) => {
-            const visSpan = getSegmentVisualSpan(segments, index);
-            const visStart = Math.max(firstFrame, visSpan.start);
-            const visEnd = Math.min(endFrame, visSpan.end);
-            if (visEnd <= visStart) return null;
-            return (
-              <span
-                key={`${segment.songIndex}-${segment.clipIndex}`}
-                className="sequence-segment-mark"
-                data-selected={index === selectedIndex}
-                style={{ flexGrow: visEnd - visStart }}
-              />
-            );
-          })}
-          {visibleJunctions.map((j) => {
-            const bandStart = Math.max(firstFrame, j.transStart);
-            const bandEnd = Math.min(endFrame, j.transEnd);
-            const showBand = bandEnd > bandStart;
-            const showLine = wheelZoom > 1.05 && j.frame >= firstFrame && j.frame <= endFrame;
-            return (
-              <span key={`jx-${j.index}`} className="sequence-junction-overlay">
-                {showBand && (
-                  <span
-                    className="sequence-transition-band"
-                    style={{
-                      left: percent(bandStart),
-                      width: `${Math.max(0.15, (100 * (bandEnd - bandStart)) / frameRange)}%`,
-                    }}
-                  />
-                )}
-                {showLine && (
-                  <span
-                    className="sequence-reveal-line"
-                    data-aligned={j.aligned === true ? 'true' : j.aligned === false ? 'false' : 'unknown'}
-                    style={{ left: percent(j.frame) }}
-                  />
-                )}
-              </span>
-            );
-          })}
-        </div>
-        <SequenceWaveform
-          segments={segments}
-          fps={fps}
-          firstFrame={firstFrame}
-          endFrame={endFrame}
-          beatMaps={beatMaps}
-          showBeatLines={wheelZoom > 1.05}
-          waveforms={waveformData?.waveforms}
-          loading={waveformData?.loading ?? segments.some(({ song }) => Boolean(song.normalized_path || song.file_path || song.audio_path))}
-        />
-        <div className="scrubber-head" style={{ left: `min(${percent(shownFrame)}, calc(100% - 2px))` }} aria-hidden="true" />
-        <input
-          className="sequence-scrub"
-          type="range"
-          aria-label="Sequence playhead"
-          aria-valuetext={describe(shownFrame)}
-          min={firstFrame}
-          max={maxFrame}
-          value={shownFrame}
-          onChange={event => onSeek(Number(event.target.value))}
+        <div className="sequence-nle-corner mono" aria-hidden="true">TC</div>
+        <div
+          className="sequence-ruler"
+          data-testid="sequence-timeline-ruler"
           onPointerDown={event => {
-            if (event.button !== 0 || !event.currentTarget.closest('[data-workstation3d]')) return;
+            if (event.button !== 0) return;
             event.preventDefault();
-            event.currentTarget.focus({ preventScroll: true });
-            projectedDrag.current = event.pointerId;
+            rulerDrag.current = event.pointerId;
             event.currentTarget.setPointerCapture(event.pointerId);
-            onSeek(firstFrame + Math.round(editingRatio(event.currentTarget, event, 'x') * (maxFrame - firstFrame)));
+            const ratio = editingRatio(event.currentTarget, event, 'x');
+            onSeek(firstFrame + Math.round(ratio * (maxFrame - firstFrame)));
           }}
           onPointerMove={event => {
-            if (projectedDrag.current === event.pointerId) {
-              onSeek(firstFrame + Math.round(editingRatio(event.currentTarget, event, 'x') * (maxFrame - firstFrame)));
+            if (rulerDrag.current === event.pointerId) {
+              const ratio = editingRatio(event.currentTarget, event, 'x');
+              onSeek(firstFrame + Math.round(ratio * (maxFrame - firstFrame)));
             }
           }}
-          onLostPointerCapture={() => { projectedDrag.current = null; }}
-        />
-        {editJunctions.map(junction => (
-          <div
-            className="sequence-trim-bridge"
-            key={junction.index}
-            data-row={trimHandlesCrowded && junction.index === selectedIndex ? 'bottom' : 'top'}
-            style={{ left: `clamp(12px, ${percent(junction.frame)}, calc(100% - 12px))` }}
-          >
-            {([
-              makeHandle(junction.index, junction.index, 'out', junction.frame),
-              makeHandle(junction.index + 1, junction.index, 'in', junction.frame),
-            ]).map(handle => {
-              const name = segments[handle.segmentIndex].song.title;
-              const point = handle.edge === 'in' ? '入点' : '出点';
-              const active = trimPreview?.handle.junctionIndex === handle.junctionIndex &&
-                trimPreview.handle.edge === handle.edge;
-              return (
-                <button
-                  key={handle.edge}
-                  type="button"
-                  className="sequence-trim-handle"
-                  data-edge={handle.edge}
-                  data-selected={handle.segmentIndex === selectedIndex}
-                  data-dragging={active}
-                  data-testid={`sequence-trim-${junction.index}-${handle.edge}`}
-                  aria-label={`裁剪 ${name} ${point}`}
-                  data-control-tooltip={active ? undefined : `拖动调整「${name}」的${point}（${fmtSec(handle.seconds, 3)}）。方向键移动一帧，按 Shift 移动半秒`}
-                  onPointerDown={event => startTrim(handle, event)}
-                  onPointerMove={event => {
-                    const drag = trimDrag.current;
-                    if (drag?.pointerId !== event.pointerId) return;
-                    setTrimPreview({ handle: drag.handle, seconds: trimAtPointer(drag, event) });
-                  }}
-                  onPointerUp={event => {
-                    const drag = trimDrag.current;
-                    if (drag?.pointerId !== event.pointerId) return;
-                    clearTrim();
-                    commitTrim(drag.handle, trimAtPointer(drag, event));
-                  }}
-                  onLostPointerCapture={clearTrim}
-                  onPointerCancel={clearTrim}
-                  onKeyDown={event => {
-                    if (event.key === 'Escape' && trimDrag.current) {
-                      event.stopPropagation();
-                      clearTrim();
-                      return;
-                    }
-                    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    const frames = (event.shiftKey ? Math.round(fps / 2) : 1) * (event.key === 'ArrowRight' ? 1 : -1);
-                    onTrimStart();
-                    commitTrim(handle, clampTrim(handle, frames));
-                  }}
-                />
-              );
-            })}
-          </div>
-        ))}
-        {trimPreview && (
-          <>
+          onPointerUp={event => {
+            if (rulerDrag.current === event.pointerId) {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
+              rulerDrag.current = null;
+            }
+          }}
+          onPointerCancel={() => { rulerDrag.current = null; }}
+          onLostPointerCapture={() => { rulerDrag.current = null; }}
+        >
+          {rulerTicks.map(tick => (
             <span
+              key={tick.frame}
+              className="sequence-ruler-tick mono"
+              style={{ left: percent(tick.frame) }}
               aria-hidden="true"
-              className="sequence-trim-guide"
-              style={{ left: `clamp(0px, ${percent(trimPreview.handle.frame + (trimPreview.seconds - trimPreview.handle.seconds) * fps)}, 100%)` }}
+            >
+              <span>{tick.label}</span>
+            </span>
+          ))}
+          <span
+            className="sequence-playhead-cap"
+            style={{ left: `min(${percent(shownFrame)}, calc(100% - 2px))` }}
+            aria-hidden="true"
+          />
+          {trackLanes === '2T' && (
+            <input
+              className="sequence-scrub sequence-ruler-scrub"
+              type="range"
+              aria-label="Sequence playhead"
+              aria-valuetext={describe(shownFrame)}
+              min={firstFrame}
+              max={maxFrame}
+              value={shownFrame}
+              onChange={event => onSeek(Number(event.target.value))}
             />
-            <output className="sequence-tape-hint mono">
-              {trimPreview.handle.edge === 'in' ? 'IN' : 'OUT'} {fmtSec(trimPreview.seconds, 3)}
+          )}
+        </div>
+
+        <div className="sequence-nle-gutter mono" aria-hidden="true">
+          {trackLanes === '2T' ? (
+            <>
+              <span className="sequence-gutter-lane" data-lane="A">A</span>
+              <span className="sequence-gutter-lane" data-lane="B">B</span>
+            </>
+          ) : (
+            <span className="sequence-gutter-lane" data-lane="M">M</span>
+          )}
+        </div>
+
+        <div
+          ref={trackRef}
+          className="scrubber-track sequence-tape-track sequence-nle-body"
+          data-lanes={trackLanes}
+          onPointerMove={event => {
+            if (event.pointerType === 'touch' || trimDrag.current || overlapDrag.current?.dragging || fadeDrag.current?.dragging) return;
+            const ratio = editingRatio(event.currentTarget, event, 'x');
+            setHoverFrame(firstFrame + Math.round(ratio * (maxFrame - firstFrame)));
+          }}
+          onPointerLeave={() => setHoverFrame(null)}
+        >
+          {trackLanes === '2T' ? (
+            <div
+              className="sequence-dual-lanes"
+              data-testid="sequence-dual-lanes"
+              onPointerDown={event => {
+                if (event.button !== 0 || trimDrag.current || overlapDrag.current || fadeDrag.current) return;
+                event.preventDefault();
+                rulerDrag.current = event.pointerId;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                const ratio = editingRatio(event.currentTarget, event, 'x');
+                onSeek(firstFrame + Math.round(ratio * (maxFrame - firstFrame)));
+              }}
+              onPointerMove={event => {
+                if (rulerDrag.current === event.pointerId) {
+                  const ratio = editingRatio(event.currentTarget, event, 'x');
+                  onSeek(firstFrame + Math.round(ratio * (maxFrame - firstFrame)));
+                }
+              }}
+              onPointerUp={event => {
+                if (rulerDrag.current === event.pointerId) {
+                  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                    event.currentTarget.releasePointerCapture(event.pointerId);
+                  }
+                  rulerDrag.current = null;
+                }
+              }}
+              onPointerCancel={() => { rulerDrag.current = null; }}
+              onLostPointerCapture={() => { rulerDrag.current = null; }}
+            >
+              {(['A', 'B'] as const).map(lane => {
+                const downbeatPositions: number[] = [];
+                if (wheelZoom > 1.05) {
+                  for (let i = 0; i < segments.length; i++) {
+                    const seg = segments[i];
+                    if (laneForSegmentIndex(i) !== lane) continue;
+                    const bm = beatMaps.get(seg.songIndex);
+                    if (!bm?.downbeats?.length) continue;
+                    const clipStart = seg.start;
+                    const clipEnd = seg.start + seg.durationFrames;
+                    const visStart = Math.max(firstFrame, clipStart);
+                    const visEnd = Math.min(endFrame, clipEnd);
+                    if (visEnd <= visStart) continue;
+                    const srcStart = parseSec(seg.clip.start);
+                    const lo = srcStart + (visStart - seg.start) / fps;
+                    const hi = srcStart + (visEnd - seg.start) / fps;
+                    for (const t of bm.downbeats) {
+                      if (t >= lo - 0.015 && t <= hi + 0.015) {
+                        const frame = seg.start + (t - srcStart) * fps;
+                        if (frame >= firstFrame && frame <= endFrame) downbeatPositions.push(frame);
+                      }
+                    }
+                  }
+                }
+                return (
+                  <div
+                    key={lane}
+                    className="sequence-lane"
+                    data-lane={lane}
+                    data-testid={`sequence-lane-${lane.toLowerCase()}`}
+                  >
+                    {downbeatPositions.length > 0 && (
+                      <div className="sequence-lane-downbeats" aria-hidden="true">
+                        {downbeatPositions.map((f, idx) => (
+                          <span key={idx} className="sequence-lane-downbeat-tick" style={{ left: percent(f) }} />
+                        ))}
+                      </div>
+                    )}
+                    {segments.map((segment, index) => {
+                      if (laneForSegmentIndex(index) !== lane) return null;
+                      const clipStart = segment.start;
+                      const clipEnd = segment.start + segment.durationFrames;
+                      const visStart = Math.max(firstFrame, clipStart);
+                      const visEnd = Math.min(endFrame, clipEnd);
+                      if (visEnd <= visStart) return null;
+                      const prevSeg = index > 0 ? segments[index - 1] : null;
+                      const nextSeg = index < segments.length - 1 ? segments[index + 1] : null;
+                      const canDrag = Boolean(prevSeg && prevSeg.blackAfterFrames === 0);
+                      const isDragging = overlapDrag.current?.dragging && overlapDrag.current.segmentIndex === index;
+                      const rawOverlap = segment.clipIndex > 0 ? segment.clip.audio_overlap : segment.song.audio_overlap;
+                      const overlapVal = typeof rawOverlap === 'number' && rawOverlap > 0
+                        ? rawOverlap
+                        : 0;
+                      const visFrames = Math.max(1, visEnd - visStart);
+                      const inOverlapFrames = prevSeg && prevSeg.overlapAfterFrames > 0 ? prevSeg.overlapAfterFrames : 0;
+                      const outOverlapFrames = nextSeg && segment.overlapAfterFrames > 0 ? segment.overlapAfterFrames : 0;
+                      const isSongStart = segment.clipIndex === 0;
+                      const isSongEnd = !nextSeg || nextSeg.songIndex !== segment.songIndex;
+                      const inFadeRaw = typeof segment.clip.audio_fade_in === 'number'
+                        ? segment.clip.audio_fade_in
+                        : (isSongStart && typeof segment.song.audio_fade_in === 'number' ? segment.song.audio_fade_in : null);
+                      const outFadeRaw = typeof segment.clip.audio_fade_out === 'number'
+                        ? segment.clip.audio_fade_out
+                        : (isSongEnd && typeof segment.song.audio_fade_out === 'number' ? segment.song.audio_fade_out : null);
+                      const inFadeFrames = inFadeRaw !== null
+                        ? Math.round(inFadeRaw * fps)
+                        : inOverlapFrames;
+                      const outFadeFrames = outFadeRaw !== null
+                        ? Math.round(outFadeRaw * fps)
+                        : outOverlapFrames;
+                      const inSpanFrames = Math.min(segment.durationFrames, Math.max(inOverlapFrames, inFadeFrames));
+                      const outSpanFrames = Math.min(segment.durationFrames, Math.max(outOverlapFrames, outFadeFrames));
+                      const inRampStart = Math.max(visStart, clipStart);
+                      const inRampEnd = Math.min(visEnd, clipStart + inSpanFrames);
+                      const outRampStart = Math.max(visStart, clipEnd - outSpanFrames);
+                      const outRampEnd = Math.min(visEnd, clipEnd);
+                      const trackNum = formatTrackIndex(
+                        resolveDisplayIndex(
+                          segment.songIndex,
+                          playlist.songs.length,
+                          playlist.index_order,
+                          segment.song.display_index,
+                        ),
+                      );
+                      const inHandle = makeHandle(index, index, 'in', clipStart);
+                      const outHandle = makeHandle(index, index, 'out', clipEnd);
+                      return (
+                        <div
+                          key={`${segment.songIndex}-${segment.clipIndex}`}
+                          className={`sequence-lane-clip${canDrag ? ' is-draggable' : ''}`}
+                          tabIndex={canDrag ? 0 : undefined}
+                          data-lane={lane}
+                          data-segment-index={index}
+                          data-song-index={segment.songIndex}
+                          data-selected={index === selectedIndex}
+                          data-dragging={isDragging ? 'true' : 'false'}
+                          data-testid={`sequence-lane-clip-${index}`}
+                          data-control-tooltip={
+                            canDrag
+                              ? `点击选中，左右拖动调整「${segment.song.title}」重叠（当前 ${overlapVal.toFixed(2)}s）；聚焦按 ←/→ 微调 0.1s（Shift 0.5s），双击清零`
+                              : `#${trackNum} ${segment.song.title} · Clip ${segment.clipIndex + 1}`
+                          }
+                          style={{
+                            left: percent(visStart),
+                            width: `${Math.max(0.2, (100 * visFrames) / frameRange)}%`,
+                          }}
+                          onPointerDown={event => startClipPointerDown(index, event)}
+                          onPointerMove={moveClipPointer}
+                          onPointerUp={endClipPointer}
+                          onPointerCancel={() => finishOverlapDrag(true)}
+                          onLostPointerCapture={() => finishOverlapDrag(true)}
+                          onDoubleClick={event => {
+                            if (!canDrag) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            nudgeClipOverlap(index, null);
+                          }}
+                          onKeyDown={event => handleClipKeyDown(index, canDrag, event)}
+                        >
+                          {inSpanFrames > 0 && inRampEnd > inRampStart && (
+                            <span
+                              className="sequence-overlap-ramp"
+                              aria-hidden="true"
+                              style={{
+                                left: `${(100 * (inRampStart - visStart)) / visFrames}%`,
+                                width: `${(100 * (inRampEnd - inRampStart)) / visFrames}%`,
+                              }}
+                            >
+                              <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                                {inFadeFrames > 0 ? (
+                                  <>
+                                    <polygon
+                                      points={`0,0 ${Math.min(100, Math.round((inFadeFrames / inSpanFrames) * 100))},0 0,100`}
+                                      fill="rgba(0,0,0,0.3)"
+                                    />
+                                    <polyline
+                                      points={`0,100 ${Math.min(100, Math.round((inFadeFrames / inSpanFrames) * 100))},2 100,2`}
+                                      fill="none"
+                                      stroke="rgba(255,255,255,0.78)"
+                                      strokeWidth="1.6"
+                                      vectorEffect="non-scaling-stroke"
+                                    />
+                                  </>
+                                ) : (
+                                  <line
+                                    x1="0" y1="3" x2="100" y2="3"
+                                    stroke="rgba(255,255,255,0.72)"
+                                    strokeWidth="1.6"
+                                    vectorEffect="non-scaling-stroke"
+                                  />
+                                )}
+                              </svg>
+                            </span>
+                          )}
+                          {outSpanFrames > 0 && outRampEnd > outRampStart && (
+                            <span
+                              className="sequence-overlap-ramp"
+                              aria-hidden="true"
+                              style={{
+                                left: `${(100 * (outRampStart - visStart)) / visFrames}%`,
+                                width: `${(100 * (outRampEnd - outRampStart)) / visFrames}%`,
+                              }}
+                            >
+                              <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                                {outFadeFrames > 0 ? (
+                                  <>
+                                    <polygon
+                                      points={`${Math.max(0, 100 - Math.round((outFadeFrames / outSpanFrames) * 100))},0 100,0 100,100`}
+                                      fill="rgba(0,0,0,0.3)"
+                                    />
+                                    <polyline
+                                      points={`0,2 ${Math.max(0, 100 - Math.round((outFadeFrames / outSpanFrames) * 100))},2 100,100`}
+                                      fill="none"
+                                      stroke="rgba(255,255,255,0.78)"
+                                      strokeWidth="1.6"
+                                      vectorEffect="non-scaling-stroke"
+                                    />
+                                  </>
+                                ) : (
+                                  <line
+                                    x1="0" y1="3" x2="100" y2="3"
+                                    stroke="rgba(255,255,255,0.72)"
+                                    strokeWidth="1.6"
+                                    vectorEffect="non-scaling-stroke"
+                                  />
+                                )}
+                              </svg>
+                            </span>
+                          )}
+
+                          {/* Per-clip left edge IN trim handle */}
+                          {clipStart >= firstFrame && (
+                            <button
+                              type="button"
+                              className="sequence-clip-edge"
+                              data-edge="in"
+                              data-testid={`sequence-clip-trim-${index}-in`}
+                              aria-label={`裁剪 ${segment.song.title} 入点`}
+                              data-control-tooltip={`拖动修剪「${segment.song.title}」入点（${fmtSec(inHandle.seconds, 3)}）`}
+                              onPointerDown={event => startTrim(inHandle, event)}
+                              onPointerMove={event => {
+                                const drag = trimDrag.current;
+                                if (drag?.pointerId !== event.pointerId) return;
+                                setTrimPreview({ handle: drag.handle, seconds: trimAtPointer(drag, event) });
+                              }}
+                              onPointerUp={event => {
+                                const drag = trimDrag.current;
+                                if (drag?.pointerId !== event.pointerId) return;
+                                clearTrim();
+                                commitTrim(drag.handle, trimAtPointer(drag, event));
+                              }}
+                              onLostPointerCapture={clearTrim}
+                              onPointerCancel={clearTrim}
+                            />
+                          )}
+
+                          {/* Per-clip right edge OUT trim handle */}
+                          {clipEnd <= endFrame && (
+                            <button
+                              type="button"
+                              className="sequence-clip-edge"
+                              data-edge="out"
+                              data-testid={`sequence-clip-trim-${index}-out`}
+                              aria-label={`裁剪 ${segment.song.title} 出点`}
+                              data-control-tooltip={`拖动修剪「${segment.song.title}」出点（${fmtSec(outHandle.seconds, 3)}）`}
+                              onPointerDown={event => startTrim(outHandle, event)}
+                              onPointerMove={event => {
+                                const drag = trimDrag.current;
+                                if (drag?.pointerId !== event.pointerId) return;
+                                setTrimPreview({ handle: drag.handle, seconds: trimAtPointer(drag, event) });
+                              }}
+                              onPointerUp={event => {
+                                const drag = trimDrag.current;
+                                if (drag?.pointerId !== event.pointerId) return;
+                                clearTrim();
+                                commitTrim(drag.handle, trimAtPointer(drag, event));
+                              }}
+                              onLostPointerCapture={clearTrim}
+                              onPointerCancel={clearTrim}
+                            />
+                          )}
+
+                          {/* Draggable Fade-In / Fade-Out corner handles */}
+                          {index > 0 && clipStart >= firstFrame && (
+                            <button
+                              type="button"
+                              className="sequence-fade-handle"
+                              data-edge="in"
+                              data-active={inFadeFrames > 0 ? 'true' : 'false'}
+                              data-testid={`sequence-fade-${index}-in`}
+                              aria-label={`调整 ${segment.song.title} 音频淡入`}
+                              data-control-tooltip={`左右拖动调整「${segment.song.title}」淡入时长（双击恢复默认）`}
+                              style={{ left: `max(6px, ${Math.min(48, (inFadeFrames / visFrames) * 100)}%)` }}
+                              onPointerDown={event => startFadePointerDown(index, 'in', event)}
+                              onPointerMove={moveFadePointer}
+                              onPointerUp={endFadePointer}
+                              onPointerCancel={() => finishFadeDrag(true)}
+                              onLostPointerCapture={() => finishFadeDrag(true)}
+                              onDoubleClick={event => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                beginHistoryTransaction();
+                                try {
+                                  setSongAudioFade(segment.songIndex, 'in', null, segment.clipIndex);
+                                } finally {
+                                  commitHistoryTransaction();
+                                }
+                              }}
+                            />
+                          )}
+                          {index < segments.length - 1 && clipEnd <= endFrame && (
+                            <button
+                              type="button"
+                              className="sequence-fade-handle"
+                              data-edge="out"
+                              data-active={outFadeFrames > 0 ? 'true' : 'false'}
+                              data-testid={`sequence-fade-${index}-out`}
+                              aria-label={`调整 ${segment.song.title} 音频淡出`}
+                              data-control-tooltip={`左右拖动调整「${segment.song.title}」淡出时长（双击恢复默认）`}
+                              style={{ right: `max(6px, ${Math.min(48, (outFadeFrames / visFrames) * 100)}%)` }}
+                              onPointerDown={event => startFadePointerDown(index, 'out', event)}
+                              onPointerMove={moveFadePointer}
+                              onPointerUp={endFadePointer}
+                              onPointerCancel={() => finishFadeDrag(true)}
+                              onLostPointerCapture={() => finishFadeDrag(true)}
+                              onDoubleClick={event => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                beginHistoryTransaction();
+                                try {
+                                  setSongAudioFade(segment.songIndex, 'out', null, segment.clipIndex);
+                                } finally {
+                                  commitHistoryTransaction();
+                                }
+                              }}
+                            />
+                          )}
+
+                          <span className="sequence-lane-clip-label">
+                            #{trackNum} {segment.song.title}{(segment.song.clips?.length ?? 0) > 1 ? ` · C${segment.clipIndex + 1}` : ''}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+              <div className="sequence-segment-marks sequence-dual-overlays">
+                {visibleJunctions.map((j) => {
+                  const ovStart = Math.max(firstFrame, j.overlapStart);
+                  const ovEnd = Math.min(endFrame, j.overlapEnd);
+                  const showOverlap = j.overlapEnd > j.overlapStart && ovEnd > ovStart;
+                  const bandStart = Math.max(firstFrame, j.transStart);
+                  const bandEnd = Math.min(endFrame, j.transEnd);
+                  const showBand = bandEnd > bandStart;
+                  const showLine = (wheelZoom > 1.05 || showOverlap) && j.frame >= firstFrame && j.frame <= endFrame;
+                  return (
+                    <span key={`jx-${j.index}`} className="sequence-junction-overlay">
+                      {showOverlap && (
+                        <span
+                          className="sequence-overlap-zone"
+                          data-testid={`sequence-overlap-zone-${j.index}`}
+                          style={{
+                            left: percent(ovStart),
+                            width: `${Math.max(0.2, (100 * (ovEnd - ovStart)) / frameRange)}%`,
+                          }}
+                        >
+                          <span className="sequence-overlap-cut" aria-hidden="true" />
+                          <button
+                            type="button"
+                            className="sequence-overlap-tag mono"
+                            data-testid={`sequence-overlap-audition-${j.index}`}
+                            aria-label={`试听交接 ${j.index + 1}（重叠 ${j.overlapSec.toFixed(1)} 秒）`}
+                            data-control-tooltip="点击从重叠前 1.5s 试听此交接"
+                            onPointerDown={event => event.stopPropagation()}
+                            onClick={event => {
+                              event.stopPropagation();
+                              onAuditionOverlap?.(j.overlapStart);
+                            }}
+                          >
+                            {j.overlapSec.toFixed(1)}s
+                          </button>
+                        </span>
+                      )}
+                      {showBand && (
+                        <span
+                          className="sequence-transition-band"
+                          style={{
+                            left: percent(bandStart),
+                            width: `${Math.max(0.15, (100 * (bandEnd - bandStart)) / frameRange)}%`,
+                          }}
+                        />
+                      )}
+                      {showLine && (
+                        <span
+                          className="sequence-reveal-line"
+                          data-aligned={j.aligned === true ? 'true' : j.aligned === false ? 'false' : 'unknown'}
+                          style={{ left: percent(j.frame) }}
+                        />
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="sequence-segment-marks" aria-hidden="true">
+                {segments.map((segment, index) => {
+                  const visSpan = getSegmentVisualSpan(segments, index);
+                  const visStart = Math.max(firstFrame, visSpan.start);
+                  const visEnd = Math.min(endFrame, visSpan.end);
+                  if (visEnd <= visStart) return null;
+                  return (
+                    <span
+                      key={`${segment.songIndex}-${segment.clipIndex}`}
+                      className="sequence-segment-mark"
+                      data-selected={index === selectedIndex}
+                      style={{ flexGrow: visEnd - visStart }}
+                    />
+                  );
+                })}
+                {visibleJunctions.map((j) => {
+                  const ovStart = Math.max(firstFrame, j.overlapStart);
+                  const ovEnd = Math.min(endFrame, j.overlapEnd);
+                  const showOverlap = j.overlapEnd > j.overlapStart && ovEnd > ovStart;
+                  const bandStart = Math.max(firstFrame, j.transStart);
+                  const bandEnd = Math.min(endFrame, j.transEnd);
+                  const showBand = bandEnd > bandStart;
+                  const showLine = wheelZoom > 1.05 && j.frame >= firstFrame && j.frame <= endFrame;
+                  return (
+                    <span key={`jx-${j.index}`} className="sequence-junction-overlay">
+                      {showOverlap && (
+                        <span
+                          className="sequence-overlap-zone"
+                          data-testid={`sequence-overlap-zone-${j.index}`}
+                          style={{
+                            left: percent(ovStart),
+                            width: `${Math.max(0.2, (100 * (ovEnd - ovStart)) / frameRange)}%`,
+                          }}
+                        />
+                      )}
+                      {showBand && (
+                        <span
+                          className="sequence-transition-band"
+                          style={{
+                            left: percent(bandStart),
+                            width: `${Math.max(0.15, (100 * (bandEnd - bandStart)) / frameRange)}%`,
+                          }}
+                        />
+                      )}
+                      {showLine && (
+                        <span
+                          className="sequence-reveal-line"
+                          data-aligned={j.aligned === true ? 'true' : j.aligned === false ? 'false' : 'unknown'}
+                          style={{ left: percent(j.frame) }}
+                        />
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+              <SequenceWaveform
+                segments={segments}
+                fps={fps}
+                firstFrame={firstFrame}
+                endFrame={endFrame}
+                beatMaps={beatMaps}
+                showBeatLines={wheelZoom > 1.05}
+                waveforms={waveformData?.waveforms}
+                loading={waveformData?.loading ?? segments.some(({ song }) => Boolean(song.normalized_path || song.file_path || song.audio_path))}
+              />
+              <input
+                className="sequence-scrub"
+                type="range"
+                aria-label="Sequence playhead"
+                aria-valuetext={describe(shownFrame)}
+                min={firstFrame}
+                max={maxFrame}
+                value={shownFrame}
+                onChange={event => onSeek(Number(event.target.value))}
+                onPointerDown={event => {
+                  if (event.button !== 0 || !event.currentTarget.closest('[data-workstation3d]')) return;
+                  event.preventDefault();
+                  event.currentTarget.focus({ preventScroll: true });
+                  projectedDrag.current = event.pointerId;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  onSeek(firstFrame + Math.round(editingRatio(event.currentTarget, event, 'x') * (maxFrame - firstFrame)));
+                }}
+                onPointerMove={event => {
+                  if (projectedDrag.current === event.pointerId) {
+                    onSeek(firstFrame + Math.round(editingRatio(event.currentTarget, event, 'x') * (maxFrame - firstFrame)));
+                  }
+                }}
+                onLostPointerCapture={() => { projectedDrag.current = null; }}
+              />
+              {editJunctions.map(junction => (
+                <div
+                  className="sequence-trim-bridge"
+                  key={junction.index}
+                  data-row={trimHandlesCrowded && junction.index === selectedIndex ? 'bottom' : 'top'}
+                  style={{ left: `clamp(12px, ${percent(junction.frame)}, calc(100% - 12px))` }}
+                >
+                  {([
+                    makeHandle(junction.index, junction.index, 'out', junction.frame),
+                    makeHandle(junction.index + 1, junction.index, 'in', junction.frame),
+                  ]).map(handle => {
+                    const name = segments[handle.segmentIndex].song.title;
+                    const point = handle.edge === 'in' ? '入点' : '出点';
+                    const active = trimPreview?.handle.junctionIndex === handle.junctionIndex &&
+                      trimPreview.handle.edge === handle.edge;
+                    return (
+                      <button
+                        key={handle.edge}
+                        type="button"
+                        className="sequence-trim-handle"
+                        data-edge={handle.edge}
+                        data-selected={handle.segmentIndex === selectedIndex}
+                        data-dragging={active}
+                        data-testid={`sequence-trim-${junction.index}-${handle.edge}`}
+                        aria-label={`裁剪 ${name} ${point}`}
+                        data-control-tooltip={active ? undefined : `拖动调整「${name}」的${point}（${fmtSec(handle.seconds, 3)}）。方向键移动一帧，按 Shift 移动半秒`}
+                        onPointerDown={event => startTrim(handle, event)}
+                        onPointerMove={event => {
+                          const drag = trimDrag.current;
+                          if (drag?.pointerId !== event.pointerId) return;
+                          setTrimPreview({ handle: drag.handle, seconds: trimAtPointer(drag, event) });
+                        }}
+                        onPointerUp={event => {
+                          const drag = trimDrag.current;
+                          if (drag?.pointerId !== event.pointerId) return;
+                          clearTrim();
+                          commitTrim(drag.handle, trimAtPointer(drag, event));
+                        }}
+                        onLostPointerCapture={clearTrim}
+                        onPointerCancel={clearTrim}
+                        onKeyDown={event => {
+                          if (event.key === 'Escape' && trimDrag.current) {
+                            event.stopPropagation();
+                            clearTrim();
+                            return;
+                          }
+                          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          const frames = (event.shiftKey ? Math.round(fps / 2) : 1) * (event.key === 'ArrowRight' ? 1 : -1);
+                          onTrimStart();
+                          commitTrim(handle, clampTrim(handle, frames));
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
+            </>
+          )}
+          <div className="scrubber-head" style={{ left: `min(${percent(shownFrame)}, calc(100% - 2px))` }} aria-hidden="true" />
+          {snapGuideFrame !== null && snapGuideFrame >= firstFrame && snapGuideFrame <= endFrame && (
+            <span
+              className="sequence-snap-guide"
+              data-testid="sequence-snap-guide"
+              style={{ left: percent(snapGuideFrame) }}
+              aria-hidden="true"
+            />
+          )}
+          {trimPreview && (
+            <>
+              <span
+                aria-hidden="true"
+                className="sequence-trim-guide"
+                style={{ left: `clamp(0px, ${percent(trimPreview.handle.frame + (trimPreview.seconds - trimPreview.handle.seconds) * fps)}, 100%)` }}
+              />
+              <output className="sequence-tape-hint mono">
+                {trimPreview.handle.edge === 'in' ? 'IN' : 'OUT'} {fmtSec(trimPreview.seconds, 3)}
+              </output>
+            </>
+          )}
+          {fadePreview && (
+            <output className="sequence-tape-hint mono" data-testid="sequence-fade-drag-hint">
+              {fadePreview.edge === 'in' ? 'FADE IN' : 'FADE OUT'} {fadePreview.seconds.toFixed(2)}s
+              {fadePreview.seconds === 0 ? ' (硬叠)' : ''} · {fadePreview.songTitle}
             </output>
-          </>
-        )}
-        {!trimPreview && hoverFrame !== null && hoverFrame >= firstFrame && hoverFrame <= maxFrame && (
-          <output className="sequence-tape-hint" aria-hidden="true">{describe(hoverFrame)}</output>
-        )}
+          )}
+          {overlapPreview && (
+            <output className="sequence-tape-hint mono" data-testid="sequence-overlap-drag-hint">
+              OVERLAP {overlapPreview.seconds > 0 ? `${overlapPreview.seconds.toFixed(2)}s` : 'OFF'}
+              {overlapPreview.beats !== null ? ` · ≈ ${overlapPreview.beats} 拍` : ''}
+              {overlapPreview.snapped ? ' · 节拍锁定' : ''}
+              {' · '}{overlapPreview.songTitle}
+            </output>
+          )}
+          {!trimPreview && !fadePreview && !overlapPreview && hoverFrame !== null && hoverFrame >= firstFrame && hoverFrame <= maxFrame && (
+            <output className="sequence-tape-hint" aria-hidden="true">{describe(hoverFrame)}</output>
+          )}
+        </div>
       </div>
       {(transportStart || transportEnd || segments.length > 1) && (() => {
         const incoming = selectedIndex > 0 ? visibleJunctions.find((j) => j.index === selectedIndex - 1) : undefined;
@@ -791,7 +1744,7 @@ export function SequenceTape({ segments, fps, frames, positionStore, selectedInd
             <span className="sequence-junction-slot" key={`${role}-${j.index}`}>
               <button
                 type="button"
-                className={`te-btn andeus-key sequence-junction-key mono${aligned ? ' is-aligned' : ''}`}
+                className={`te-btn te-btn-sm andeus-key sequence-junction-key mono${aligned ? ' is-aligned' : ''}`}
                 data-testid={`align-junction-btn-${j.index}`}
                 data-aligned={aligned ? 'true' : 'false'}
                 aria-label={`${roleZh}对拍`}
@@ -853,7 +1806,40 @@ export function SequenceTape({ segments, fps, frames, positionStore, selectedInd
                 {renderJunctionBtn('OUT', '出点', outgoing)}
               </div>
             )}
-            {transportEnd}
+            <div className="sequence-transport-right">
+              <div className="sequence-lane-controls" role="group" aria-label="Track lane view">
+                <button
+                  type="button"
+                  className={`te-btn te-btn-sm andeus-key sequence-lanes-key mono${trackLanes === '2T' ? ' is-active' : ''}`}
+                  data-testid="sequence-track-lanes-toggle"
+                  data-lanes={trackLanes}
+                  aria-label={trackLanes === '2T' ? '切换到单轨视图' : '切换到 A/B 双轨叠轨视图'}
+                  aria-pressed={trackLanes === '2T'}
+                  data-control-tooltip={trackLanes === '2T'
+                    ? '当前为 A/B 双轨视图（2T）：水平拖动片段调整叠轨重叠，点击切换回单轨（1T）'
+                    : '当前为单轨视图（1T）：点击切换到 A/B 双轨叠轨视图（2T）'}
+                  onClick={toggleTrackLanes}
+                >
+                  {trackLanes}
+                </button>
+                {trackLanes === '2T' && (
+                  <button
+                    type="button"
+                    className={`te-btn te-btn-sm icon-key andeus-key sequence-snap-key${snapToBeat ? ' is-active' : ''}`}
+                    data-testid="sequence-beat-snap-toggle"
+                    aria-label={snapToBeat ? '关闭双轨节拍吸附' : '开启双轨节拍吸附'}
+                    aria-pressed={snapToBeat}
+                    data-control-tooltip={snapToBeat
+                      ? '双轨节拍吸附已开启：拖动片段自动对齐上一曲强拍（按住 ⌥ Option / Alt 临时禁用）'
+                      : '点击开启双轨节拍吸附：拖动片段时自动对齐上一曲节拍'}
+                    onClick={() => setSnapToBeat(!snapToBeat)}
+                  >
+                    <Magnet size={11} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              {transportEnd}
+            </div>
           </div>
         );
       })()}

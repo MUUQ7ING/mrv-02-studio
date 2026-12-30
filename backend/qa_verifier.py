@@ -40,7 +40,12 @@ REVEAL: dict[str, float] = {
     "lyric_glow": 0.0,
 }
 
-VALID_VISUAL_EFFECTS: tuple[str, ...] = ("mv", "cover", "lyric_stage")
+VALID_VISUAL_EFFECTS: tuple[str, ...] = ("mv", "cover", "lyric_stage", "fluid")
+FLUID_CONFLICT_MODIFIERS: frozenset[str] = frozenset({
+    "beat_pulse",
+    "float_3d",
+    "vinyl_sleeve",
+})
 VALID_VISUAL_MODIFIERS: tuple[str, ...] = (
     "beat_pulse",
     "float_3d",
@@ -225,6 +230,8 @@ class JunctionInfo:
     delta_b_frames: Optional[int]
     a_duration_sec: float
     b_duration_sec: float
+    overlap_frames: int = 0
+    step_overlap_frames: int = 0
 
 
 @dataclass
@@ -248,6 +255,21 @@ class QaVerificationReport:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def _parse_overlap_frames(
+    raw_overlap: Any,
+    dur_a_frames: int,
+    dur_b_frames: int,
+    fps: int,
+) -> int:
+    if isinstance(raw_overlap, bool) or not isinstance(raw_overlap, (int, float)):
+        return 0
+    val = float(raw_overlap)
+    if not math.isfinite(val) or val <= 0.0:
+        return 0
+    max_overlap = math.floor(min(dur_a_frames, dur_b_frames) * 0.85)
+    return max(0, min(round(val * fps), max_overlap))
 
 
 def compute_junctions(
@@ -291,6 +313,7 @@ def compute_junctions(
         return beatmap_cache[song_idx]
 
     cursor = 0
+    prev_step_overlap = 0
     junctions: list[JunctionInfo] = []
     for idx, item in enumerate(flat):
         start_frame = cursor
@@ -305,32 +328,59 @@ def compute_junctions(
         song_b = nxt["song"]
         black_frames = 0
         trans_frames = 0
+        overlap_after_frames = 0
+        step_overlap_frames = 0
         style = "none"
 
         if nxt["song_index"] == item["song_index"]:
             style = "cross_dissolve"
             trans_frames = inner_clip_transition_frames(playlist, song_a, eff_fps)
+            overlap_after_frames = _parse_overlap_frames(
+                nxt["clip"].get("audio_overlap"), dur, nxt["duration_frames"], eff_fps
+            )
+            step_overlap_frames = max(overlap_after_frames, trans_frames)
         else:
             incoming_black = song_b.get("incoming_black") or {}
             black_dur = float(incoming_black.get("duration") or 0.0)
             if black_dur > 0.0:
                 black_frames = max(1, round(black_dur * eff_fps))
             else:
+                overlap_after_frames = _parse_overlap_frames(
+                    song_b.get("audio_overlap"), dur, nxt["duration_frames"], eff_fps
+                )
                 style = resolve_incoming_style(song_b, playlist)
                 v_frames = transition_frames(playlist, song_a, eff_fps)
                 if style in ("light_leak", "light_leak_neon", "none", "lyric_glow"):
                     trans_frames = 0
+                    step_overlap_frames = overlap_after_frames
                 else:
                     trans_frames = v_frames
+                    step_overlap_frames = max(overlap_after_frames, trans_frames)
+
+        if black_frames == 0 and overlap_after_frames > 0:
+            # Mirror segments.ts: prevent incoming and outgoing overlaps on the same segment from colliding.
+            room_after_prev = max(0, dur - prev_step_overlap)
+            if overlap_after_frames > room_after_prev:
+                overlap_after_frames = room_after_prev
+            step_overlap_frames = max(overlap_after_frames, trans_frames)
 
         if black_frames == 0:
             r = get_reveal_ratio(style)
-            if trans_frames > 0:
-                reveal_frame = start_frame + dur - trans_frames + round(r * trans_frames)
+            if overlap_after_frames > 0:
+                overlap_start = start_frame + dur - step_overlap_frames
+                midpoint = overlap_start + (step_overlap_frames // 2)
+                trans_start = midpoint - (trans_frames // 2)
+                if trans_frames > 0:
+                    reveal_frame = trans_start + round(r * trans_frames)
+                else:
+                    reveal_frame = midpoint
             else:
-                reveal_frame = start_frame + dur
+                if trans_frames > 0:
+                    reveal_frame = start_frame + dur - trans_frames + round(r * trans_frames)
+                else:
+                    reveal_frame = start_frame + dur
 
-            next_start_frame = start_frame + dur - trans_frames
+            next_start_frame = start_frame + dur - step_overlap_frames
             a_src_sec = item["clip_start_sec"] + (reveal_frame - start_frame) / eff_fps
             b_src_sec = nxt["clip_start_sec"] + (reveal_frame - next_start_frame) / eff_fps
 
@@ -358,10 +408,13 @@ def compute_junctions(
                     delta_b_frames=delta_b,
                     a_duration_sec=round(item["clip_dur_sec"], 3),
                     b_duration_sec=round(nxt["clip_dur_sec"], 3),
+                    overlap_frames=overlap_after_frames,
+                    step_overlap_frames=step_overlap_frames,
                 )
             )
 
-        cursor += dur - trans_frames + black_frames
+        prev_step_overlap = step_overlap_frames if black_frames == 0 else 0
+        cursor += dur - step_overlap_frames + black_frames
 
     return junctions, max(eff_fps, cursor)
 
@@ -474,7 +527,21 @@ def snap_junctions_to_beats(
         bm_b = _resolve_beatmap(song_b, base_dir, beatmaps_by_song_id)
 
         d_sec = j.transition_frames / float(eff_fps)
-        min_safe_dur = max(MIN_CLIP_DURATION_SECS, d_sec + 2.0)
+        step = j.step_overlap_frames
+        if j.overlap_frames > 0:
+            head_frames = (
+                (step // 2) - (j.transition_frames // 2) + round(j.reveal_ratio * j.transition_frames)
+                if j.transition_frames > 0
+                else (step // 2)
+            )
+            tail_frames = step - head_frames
+            head_sec = head_frames / float(eff_fps)
+            tail_sec = tail_frames / float(eff_fps)
+        else:
+            head_sec = j.reveal_ratio * d_sec
+            tail_sec = (1.0 - j.reveal_ratio) * d_sec
+
+        min_safe_dur = max(MIN_CLIP_DURATION_SECS, d_sec + 2.0, (step / float(eff_fps)) + 1.0)
         changed = False
 
         if need_a and bm_a:
@@ -484,13 +551,13 @@ def snap_junctions_to_beats(
             bpm_a = float(bm_a.get("bpm") or song_a.get("bpm") or 120.0)
             bars_a = int(bm_a.get("beats_per_bar") or 4)
             win_a = 2.0 * bars_a * (60.0 / max(bpm_a, 40.0))
-            target_reveal_a = a_end - (1.0 - j.reveal_ratio) * d_sec
+            target_reveal_a = a_end - tail_sec
             max_a_end = float(bm_a.get("duration") or 0.0) or float("inf")
             snapped_end = _find_best_snap(
                 target_reveal_a,
                 bm_a,
                 win_a,
-                lambda d_a: d_a + (1.0 - j.reveal_ratio) * d_sec,
+                lambda d_a: d_a + tail_sec,
                 a_start + min_safe_dur,
                 max_a_end,
             )
@@ -505,13 +572,13 @@ def snap_junctions_to_beats(
             bpm_b = float(bm_b.get("bpm") or song_b.get("bpm") or 120.0)
             bars_b = int(bm_b.get("beats_per_bar") or 4)
             win_b = 2.0 * bars_b * (60.0 / max(bpm_b, 40.0))
-            target_reveal_b = b_start + j.reveal_ratio * d_sec
+            target_reveal_b = b_start + head_sec
             max_b_start = max(0.0, b_end - min_safe_dur)
             snapped_start = _find_best_snap(
                 target_reveal_b,
                 bm_b,
                 win_b,
-                lambda d_b: d_b - j.reveal_ratio * d_sec,
+                lambda d_b: d_b - head_sec,
                 0.0,
                 max_b_start,
             )
@@ -751,6 +818,16 @@ def verify_playlist_plan(
                     message=f"《{title}》修饰器 'vinyl_sleeve' 仅适用于封面/歌词舞台，与 'mv' 冲突",
                 )
             )
+        if ve == "fluid":
+            fluid_conflicts = [m for m in mods if m in FLUID_CONFLICT_MODIFIERS]
+            if fluid_conflicts:
+                violations.append(
+                    QaViolation(
+                        code="modifier_stage_conflict",
+                        song_id=sid,
+                        message=f"《{title}》修饰器 {fluid_conflicts} 与 'fluid' 流体舞台互斥",
+                    )
+                )
         viz_mods = [m for m in mods if m in AUDIO_VIZ_MODIFIERS]
         if len(viz_mods) > 1:
             violations.append(

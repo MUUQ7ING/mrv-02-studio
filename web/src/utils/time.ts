@@ -35,6 +35,28 @@ export function fmtSec(sec: number, precision = 1): string {
   return `${minutes}:${remainder < 10 ? '0' : ''}${remainder.toFixed(precision)}`;
 }
 
+export function computeTimeRulerTicks(
+  startSec: number,
+  endSec: number,
+): Array<{ seconds: number; label: string }> {
+  const spanSec = Math.max(0.1, endSec - startSec);
+  const candidates = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
+  const stepSec = candidates.find(c => spanSec / c <= 9) ?? 600;
+  const firstTick = Math.ceil(startSec / stepSec) * stepSec;
+  const ticks: Array<{ seconds: number; label: string }> = [];
+  for (let s = firstTick; s <= endSec + 0.001; s += stepSec) {
+    if (s < startSec - 0.001) continue;
+    const rounded = Math.round(s * 10) / 10;
+    const mins = Math.floor(rounded / 60);
+    const rem = rounded % 60;
+    const label = stepSec < 1
+      ? `${mins}:${rem < 10 ? '0' : ''}${rem.toFixed(1)}`
+      : `${mins}:${Math.round(rem) < 10 ? '0' : ''}${Math.round(rem)}`;
+    ticks.push({ seconds: rounded, label });
+  }
+  return ticks;
+}
+
 export function splitReasonParagraphs(text: string | undefined): string[] {
   const raw = (text || '').trim();
   if (!raw) return [];

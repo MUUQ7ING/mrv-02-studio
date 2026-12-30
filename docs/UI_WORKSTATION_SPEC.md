@@ -26,7 +26,7 @@
 - **默认纯图标键**：使用 `<IconKey icon="..." label="中文说明" />` 或 `<TactileButton className="icon-key">` + `lucide-react` 图标（常规 `14–16px`，`xs` 键 `11–12px`，`strokeWidth={2}`）。
 - **图标 + 英文硬件短标**：当纯图标不足以区分语义时，使用 **图标 + 极简英文大写短标**（不超过 1–2 个词）：
   - 顶栏：`SAVE`、`Studio`、`MP4`、`HUD`、`FX`、`3D` / `2D`、`FRONT`
-  - 节拍与对拍：`BPM`、`÷2`、`×2`、`+0.5`、`SYNC IN`、`SYNC OUT`、`SYNC ALL`、`CUE`
+  - 节拍与对拍：`BPM`、`÷2`、`×2`、`+0.5`、`SYNC IN`、`SYNC OUT`、`SYNC ALL`、`CUE`、`1T`、`2T`
   - 作用域与操作：`TRACK`、`CLIP`、`GLOBAL`、`INHERIT`、`RESET`、`IMPORT`、`EXPORT`、`AUTO`、`MANUAL`、`SEC`、`BEAT`、`ALL`、`BILI`、`YT`、`NETEASE`、`QQ`、`REPLACE`、`1080P COVER`、`AUDIO + LRC`
 - **禁止**：工作台主操作区（`modals/` 弹窗和批量抽屉菜单项除外）的小按键和 `<Segmented>` 选项中**禁止出现中文文字标签**。
 
@@ -45,7 +45,7 @@
 
 ### 3.1 左侧 Track Rack
 - 顶部：`TRACK RACK` + 折叠键 + `ALL / MISS (N)` 分段筛选。
-- 列表：首项 `INTRO`（开场白与全局转场），其余为曲目卡（带 `V / N / L / B` 状态灯）。
+- 列表：首项 `INTRO`（开场白、序号正序/倒序方向与全局转场），其余为曲目卡（带 `V / N / L / B` 状态灯、`BPM · 调性` 读数及相对当前选曲的和谐度高亮）。
 - 底部：就绪计数 + 新增曲目 `+` 图标键。
 
 ### 3.2 中间 Monitor + TAPE
@@ -56,10 +56,13 @@
   - 左侧：当前时间 / 总时长。
   - 右侧：未保存预览横幅（`✓ / ×`）→ 缩放复位胶囊（`Nx ↻`）→ **媒体遥测读数（`7.26MB · -14 LUFS` / `N TRACKS · 60 FPS · ≈ XXMB`）** → **OLED 节拍与调性读数（`128.0 BPM · 8B`，`MonitorBeatReadout`）** → 模式与片段编号（`SOURCE / FX / SEQUENCE · Clip i/n`）。
 - **TAPE 区域**：
-  - 波形 + 顶部橙色 `▼` 高潮标记（与 HOOK 1-to-1 对应）+ 底部绿色 `▲` 节拍标记（仅缩放后在选中片段内显示，大三角 = 强拍，小三角 = 普通拍）。
-  - Sequence 模式按 `revealFrame` 切分相邻波形与节拍，并绘制真实转场斜纹带与对拍竖线（绿实线 = 已对齐 ±35ms，琥珀虚线 = 未对齐）；下方将播放控制、对拍衔接与片段跳转合并为单行恒定高度 `var(--key-h-s)`（`28px`）的硬件传输栏（`.sequence-unified-transport`：左播控 / 中 `IN`·前后 BPM 简链·`OUT` / 右上一段·下一段·放大聚焦），避免缩放跳动并最大化预览画面高度。
-  - Sequence 的交接线两侧各有裁剪手柄，分别修改出场片段的出点和入场片段的入点。手柄聚焦时，方向键移动一帧，Shift + 方向键移动半秒。
-  - 传输栏：播放 / 循环 / 片段聚焦 / 强拍吸附（磁铁）+ `IN / OUT` 时间读数与 `I / O` 打点键。
+  - 单曲模式与 Sequence 模式统一采用 `60px` NLE 时间轴外框：`16px` 顶部时间标尺（`TC` + 自适应刻度 + 播放头帽 `▼`）+ `44px` 轨道主体 + `18px` 独立轨道头（`M` 或 `A / B`），`Track Edit ↔ Sequence 1T ↔ Sequence 2T` 切换 **0px 跳动**。
+  - 单曲模式轨道主体为 `44px` 波形带（兼容视频与纯音频音源）+ 顶部橙色 `▼` 高潮标记（与 HOOK 1-to-1 对应）+ 底部绿色 `▲` 节拍标记（仅缩放后在选中片段内显示，大三角 = 强拍，小三角 = 普通拍）。
+  - Sequence 模式：
+    - `1T` 模式按 `revealFrame` 切分 `44px` 相邻波形与节拍，绘制转场斜纹带与对拍竖线（绿实线 = 已对齐 ±35ms，琥珀虚线 = 未对齐），交接线两侧提供裁剪手柄（聚焦后方向键 1 帧、`Shift` + 方向键半秒）。
+    - `2T` 模式为 `22px + 22px` 无波形 A/B 双轨：点击/拖动标尺移动播放头，点击片段仅选曲；水平拖拽片段调整 `audio_overlap`（拖动时锁定时间比例不漂移，支持 `0s`/播放头/强拍磁吸）；每个片段内置左右边缘 `IN / OUT` 修剪柄与顶部淡入淡出角点；重叠区显示可点击试听标签。
+  - 下方将播放控制、对拍衔接、`1T / 2T` 切换（`2T` 附带节拍吸附磁铁键）与片段跳转合并为单行恒定高度 `var(--key-h-s)`（`28px`）的硬件传输栏（`.sequence-unified-transport`），避免缩放跳动并最大化预览画面高度。
+  - 单曲传输栏：播放 / 循环 / 片段聚焦 / 强拍吸附（磁铁）+ `IN / OUT` 时间读数与 `I / O` 打点键。
 
 ### 3.3 右侧 Inspector（单曲 5 Tab / 序列 3 Tab，Tab 栏已上移至曲目命令栏右侧）
 所有 Tab 均采用 `<Segmented>` **纯图标 + 中文悬浮气泡**：
@@ -68,7 +71,7 @@
 3. **Stage & FX（`sparkles`）**：`LOOK`（`VISUAL STAGE` 编码器 + `MODIFIERS` 三组矩阵）。
 4. **Entry & Cue（`arrow-left-right`）**：
    - `RHYTHM & HOOK`：BPM 输入与置信度、`÷2 / ×2 / +0.5 / ↻`、HOOK 下拉选择；
-   - `ENTRY & CUE`：`TRANSITION`（画面）与 `AUDIO MIX`（音乐）各用旋钮和 LED 显示。中间放 `SYNC IN` / `SYNC OUT` / `CUE`，音乐编码器右侧保留预渲染图标键；其余控件为 Black Interlude / Cue Warning / Audio Fade。
+   - `ENTRY & CUE`：`TRANSITION`（画面）与 `AUDIO MIX`（音乐）各用旋钮和 LED 显示。中间放 `SYNC IN` / `SYNC OUT` / `CUE`，音乐编码器右侧保留预渲染图标键；其余控件为 Black Interlude / Cue Warning / Audio Overlap / Audio Fade。
 5. **Overlays（`layers`）**：`OVERLAYS`（标题栏右侧同行放置「添加模糊 / 上传素材 / 保存」三个图标键）+ 时间轴 + 属性编辑。
 
 ---
@@ -79,10 +82,11 @@
 3. **固定高度防跳动**：随缩放/筛选显隐的工具条（如 `sequence-junction-bar`、`tape-readout`）必须保持固定高度，不得在渲染中条件卸载导致上方 Monitor 跳动。
 4. **全局隐藏原生滚动条**：主工作台（`.shell`）、HUD / FX 两个副机台（`.hud-companion` / `.fx-companion`）、弹窗、抽屉与内部列表一律隐藏原生滚动条（`scrollbar-width: none; -ms-overflow-style: none;` 与 `::-webkit-scrollbar { display: none; }`），禁止再设置 `scrollbar-width: thin` 或 `scrollbar-gutter: stable`，同时保留滚轮与触控板滚动。
 5. **工作区按钮统一等高**：三栏工作区（左栏 Track Rack、中栏 Monitor 工具条与传输栏、右栏 Inspector）内所有方形图标键与同行按钮一律统一为 `var(--key-h-s)`（`28px`），仅顶栏（Topbar）主操作键保持 `var(--key-h-m)`（`32px`）。
+6. **CSS `@layer` 声明顺序**：`web/index.html` 必须在所有 `<link rel="stylesheet">` 之前内联声明 `<style>@layer base, layout, components, theme;</style>`，防止 Vite 分包拆分导致层级覆盖顺序反转。
 
 ---
 
 ## 5. 自动化门禁
-- `tests/test_architecture_rules.py::test_web_ui_tooltips_are_chinese_and_segmented_labels_stay_iconic_or_english` 会在每次 `pytest` 与 CI 运行时自动拦截：
-  1. 任意 `title=` / `data-control-tooltip=` / `tooltip:` / `IconKey label=` 里的纯英文提示；
-  2. 任意工作台 `<Segmented>` 中的中文 `label:`。
+- `tests/test_architecture_rules.py` 会在每次 `pytest` 与 CI 运行时自动拦截：
+  1. `test_web_ui_tooltips_are_chinese_and_segmented_labels_stay_iconic_or_english`：拦截任意 `title=` / `data-control-tooltip=` / `tooltip:` / `IconKey label=` 里的纯英文提示，以及工作台 `<Segmented>` 中的中文 `label:`；
+  2. `test_web_html_declares_css_layer_order_before_stylesheets`：确保 `web/index.html` 在样式表之前声明 `@layer` 顺序。

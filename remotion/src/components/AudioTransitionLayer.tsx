@@ -27,12 +27,35 @@ import {
 } from '../utils/audioTransitions';
 import { parseTime, resolveAssetUrl } from '../utils/time';
 
-interface TransitionAudio {
+export interface TransitionAudio {
   key: string;
   from: number;
   durationInFrames: number;
   src: string;
   sourceStart?: number;
+  envelope?: 'flat' | 'fade_in' | 'fade_out';
+  fadeFrames?: number;
+}
+
+export function computeTransitionAudioVolume(
+  junction: Pick<TransitionAudio, 'durationInFrames' | 'sourceStart' | 'envelope' | 'fadeFrames'>,
+  localFrame: number,
+): number {
+  if (junction.envelope === 'fade_in') {
+    const fade = junction.fadeFrames ?? junction.durationInFrames;
+    if (fade <= 0) return 1;
+    return audioFadeIn(localFrame / fade);
+  }
+  if (junction.envelope === 'fade_out') {
+    const fade = junction.fadeFrames ?? junction.durationInFrames;
+    if (fade <= 0) return 1;
+    const remaining = junction.durationInFrames - 1 - localFrame;
+    return audioFadeIn(remaining / fade);
+  }
+  if (junction.sourceStart !== undefined) {
+    return audioFadeIn(localFrame / Math.max(1, junction.durationInFrames));
+  }
+  return 1;
 }
 
 export function useAudioTransitionManifest(mediaBaseUrl?: string, enabled = true): AudioTransitionManifest | null {
@@ -117,11 +140,68 @@ export function resolvePlaylistAudioJunctions(
       legacyBassSwap,
     });
 
+    // Explicit A/B dual-track audio overlap (cross-song or same-song multi-clip): both tracks play simultaneously
+    // across [overlapStart, overlapEnd], independent of the visual cut centered at the midpoint.
+    if (seg.overlapAfterFrames > 0) {
+      const overlapStart = next.startFrame;
+      const overlapEnd = seg.startFrame + seg.durationFrames;
+      const overlapFrames = Math.max(0, overlapEnd - overlapStart);
+      const outCue = ensureCue(i);
+      const inCue = ensureCue(i + 1);
+      outCue.outDryEndFrame = Math.max(0, overlapStart - seg.visualStartFrame);
+      outCue.outFadeFrames = 0;
+      inCue.inDryStartFrame = Math.max(0, overlapEnd - next.visualStartFrame);
+      inCue.inFadeFrames = 0;
+
+      if (overlapFrames > 0) {
+        const outFadeSec = typeof seg.clip.audio_fade_out === 'number'
+          ? seg.clip.audio_fade_out
+          : (!sameSong && typeof seg.song.audio_fade_out === 'number' ? seg.song.audio_fade_out : null);
+        const inFadeSec = typeof next.clip.audio_fade_in === 'number'
+          ? next.clip.audio_fade_in
+          : (!sameSong && typeof next.song.audio_fade_in === 'number' ? next.song.audio_fade_in : null);
+        const outFade = outFadeSec !== null
+          ? Math.min(overlapFrames, Math.max(0, Math.round(outFadeSec * safeFps)))
+          : overlapFrames;
+        const inFade = inFadeSec !== null
+          ? Math.min(overlapFrames, Math.max(0, Math.round(inFadeSec * safeFps)))
+          : overlapFrames;
+        const outSource = seg.song.normalized_path || seg.song.file_path || seg.song.audio_path;
+        const inSource = next.song.normalized_path || next.song.file_path || next.song.audio_path;
+        const outSourceStart = Math.max(0, Math.round(parseTime(seg.clip.start) * safeFps)) + (overlapStart - seg.startFrame);
+        const inSourceStart = Math.max(0, Math.round(parseTime(next.clip.start) * safeFps));
+
+        if (outSource) {
+          junctions.push({
+            key: `overlap-out-${i}`,
+            from: overlapStart,
+            durationInFrames: overlapFrames,
+            src: resolveAssetUrl(outSource, mediaBaseUrl),
+            sourceStart: outSourceStart,
+            envelope: 'fade_out',
+            fadeFrames: outFade,
+          });
+        }
+        if (inSource) {
+          junctions.push({
+            key: `overlap-in-${i}`,
+            from: overlapStart,
+            durationInFrames: overlapFrames,
+            src: resolveAssetUrl(inSource, mediaBaseUrl),
+            sourceStart: inSourceStart,
+            envelope: 'fade_in',
+            fadeFrames: inFade,
+          });
+        }
+      }
+      continue;
+    }
+
     // The incoming clip start is the shared edit point. The visual reveal and
     // the amount of video overlap do not determine the length of the music mix.
     const cut = next.startFrame;
-    const outCutLocal = cut - seg.startFrame;
-    const outSourceCut = Math.max(0, Math.round(parseTime(seg.clip.start) * safeFps)) + outCutLocal;
+    const outCutLocal = cut - seg.visualStartFrame;
+    const outSourceCut = Math.max(0, Math.round(parseTime(seg.clip.start) * safeFps)) + (cut - seg.startFrame);
     const inSourceStart = Math.max(0, Math.round(parseTime(next.clip.start) * safeFps));
     const windowSec = getAudioTransitionWindowSec(playlist, seg.song, safeFps);
     const windowFrames = Math.round(windowSec * safeFps);
@@ -165,7 +245,7 @@ export function resolvePlaylistAudioJunctions(
 
     if (asset) {
       const from = cut - asset.before_cut_frames;
-      outCue.outDryEndFrame = from - seg.startFrame;
+      outCue.outDryEndFrame = from - seg.visualStartFrame;
       if (asset.kind === 'bridge') {
         inCue.inDryStartFrame = asset.duration_frames - asset.before_cut_frames;
       }
@@ -278,9 +358,7 @@ export const AudioTransitionLayer: React.FC<{
               src={junction.src}
               preload="auto"
               trimBefore={junction.sourceStart}
-              volume={junction.sourceStart === undefined
-                ? 1
-                : (frame) => audioFadeIn(frame / junction.durationInFrames)}
+              volume={(localFrame) => computeTransitionAudioVolume(junction, localFrame)}
               useWebAudioApi={meterMix}
             />
           </Sequence>

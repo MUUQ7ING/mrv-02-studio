@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Crosshair, Magnet, WandSparkles } from 'lucide-react';
+import { Crosshair, Magnet, RotateCcw, WandSparkles } from 'lucide-react';
 import { PREVIEW_PREROLL_SECONDS, resolveAudioTransitionMode } from '../../../remotion/src/utils/audioTransitions';
 import { audioTransitionFrames } from '../../../remotion/src/utils/beatAlign';
 import * as api from '../api/client';
@@ -35,6 +35,7 @@ export function CueView({
     activeClipIdx,
     playlist,
     updateActiveSongField,
+    setSongAudioOverlap,
     alignSegmentJunction,
     savePlaylist,
     notify,
@@ -88,10 +89,8 @@ export function CueView({
   const alignOutDisabled = Boolean(alignOutDisabledReason) || aligning !== null;
 
   const previewTransition = () => {
-    const entryFrame = segments.slice(0, entryIndex).reduce(
-      (frame, segment) => frame + segment.durationFrames - segment.transitionAfterFrames + segment.blackAfterFrames,
-      0,
-    );
+    const entrySeg = segments[entryIndex];
+    const entryFrame = entrySeg ? entrySeg.startFrame : 0;
     const prevEntry = entryIndex > 0 ? segments[entryIndex - 1] : undefined;
     const leadIn = prevEntry ? Math.max(
       Math.round(fps * PREVIEW_PREROLL_SECONDS),
@@ -276,6 +275,65 @@ export function CueView({
                 )}
               />
             </div>
+            {(() => {
+              const overlapSec = typeof activeSong.audio_overlap === 'number' && activeSong.audio_overlap > 0
+                ? activeSong.audio_overlap
+                : 0;
+              const overlapDisabledReason = activeIdx === 0
+                ? '首曲无上一曲可叠轨重叠'
+                : activeSong.incoming_black && activeSong.incoming_black.duration > 0
+                  ? '黑场间隔开启时无法叠轨重叠'
+                  : undefined;
+              const overlapDisabled = Boolean(overlapDisabledReason);
+              return (
+                <div className="cue-overlap-block" data-testid="cue-overlap-block">
+                  <div className="cue-overlap-head">
+                    <span className="fx-block-title">OVERLAP</span>
+                    <span className="te-tag mono">
+                      {overlapSec > 0 ? `${overlapSec.toFixed(2)}s` : 'OFF'}
+                    </span>
+                  </div>
+                  <div className="cue-overlap-controls">
+                    <input
+                      key={`${activeIdx}-${overlapSec}`}
+                      type="number"
+                      className="te-input mono cue-overlap-input"
+                      data-testid="cue-audio-overlap-input"
+                      aria-label="叠轨重叠时长（秒）"
+                      data-control-tooltip={overlapDisabledReason ?? '设置当前曲目提前切入上一曲的重叠时长（秒），0 表示首尾衔接'}
+                      min={0}
+                      max={30}
+                      step={0.1}
+                      disabled={overlapDisabled}
+                      defaultValue={overlapSec}
+                      onBlur={event => {
+                        const raw = event.currentTarget.valueAsNumber;
+                        if (Number.isFinite(raw) && raw >= 0 && raw <= 30) {
+                          setSongAudioOverlap(activeIdx, raw > 0 ? raw : null);
+                        } else {
+                          event.currentTarget.value = String(overlapSec);
+                        }
+                      }}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter') event.currentTarget.blur();
+                      }}
+                    />
+                    <span className="cue-overlap-unit mono">SEC</span>
+                    <TactileButton
+                      size="xs"
+                      className="icon-key"
+                      data-testid="cue-audio-overlap-reset"
+                      disabled={overlapDisabled || overlapSec <= 0}
+                      aria-label="重置叠轨重叠时长"
+                      title={overlapDisabledReason ?? '清除叠轨重叠时长，恢复首尾衔接'}
+                      onClick={() => setSongAudioOverlap(activeIdx, null)}
+                    >
+                      <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+                    </TactileButton>
+                  </div>
+                </div>
+              );
+            })()}
           </>
         }
       />

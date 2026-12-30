@@ -192,6 +192,71 @@
   color: color-mix(in srgb, var(--bg-paper) 72%, transparent);
 }
 
+.shell .rack-item.active .rack-harmony {
+  color: color-mix(in srgb, var(--bg-paper) 82%, transparent);
+  border-color: color-mix(in srgb, var(--bg-paper) 30%, transparent);
+}
+
+.shell .rack-item.compat-both,
+.shell .rack .rack-item.andeus-key.compat-both,
+.shell .rack .andeus-custom-key.rack-item.compat-both {
+  box-shadow: inset 2px 0 0 var(--led-green);
+  background: color-mix(in srgb, var(--led-green-soft) 45%, transparent);
+}
+
+.shell .rack-item.compat-both:hover,
+.shell .rack .rack-item.andeus-key.compat-both:hover,
+.shell .rack .andeus-custom-key.rack-item.compat-both:hover {
+  box-shadow: inset 2px 0 0 var(--led-green);
+  background: color-mix(in srgb, var(--led-green-soft) 68%, var(--flat-row-hover));
+}
+
+.shell .rack-item.compat-key,
+.shell .rack .rack-item.andeus-key.compat-key,
+.shell .rack .andeus-custom-key.rack-item.compat-key {
+  box-shadow: inset 2px 0 0 #2d6fb8;
+  background: color-mix(in srgb, #2d6fb8 7%, transparent);
+}
+
+.shell .rack-item.compat-key:hover,
+.shell .rack .rack-item.andeus-key.compat-key:hover,
+.shell .rack .andeus-custom-key.rack-item.compat-key:hover {
+  box-shadow: inset 2px 0 0 #2d6fb8;
+  background: color-mix(in srgb, #2d6fb8 13%, var(--flat-row-hover));
+}
+
+.shell .rack-item.compat-bpm,
+.shell .rack .rack-item.andeus-key.compat-bpm,
+.shell .rack .andeus-custom-key.rack-item.compat-bpm {
+  box-shadow: inset 2px 0 0 var(--led-amber);
+  background: color-mix(in srgb, var(--led-amber) 9%, transparent);
+}
+
+.shell .rack-item.compat-bpm:hover,
+.shell .rack .rack-item.andeus-key.compat-bpm:hover,
+.shell .rack .andeus-custom-key.rack-item.compat-bpm:hover {
+  box-shadow: inset 2px 0 0 var(--led-amber);
+  background: color-mix(in srgb, var(--led-amber) 15%, var(--flat-row-hover));
+}
+
+.shell .rack-harmony.compat-both {
+  color: var(--led-green);
+  border-color: color-mix(in srgb, var(--led-green) 36%, transparent);
+  background: color-mix(in srgb, var(--led-green-soft) 55%, transparent);
+}
+
+.shell .rack-harmony.compat-key {
+  color: #2d6fb8;
+  border-color: color-mix(in srgb, #2d6fb8 30%, transparent);
+  background: color-mix(in srgb, #2d6fb8 8%, transparent);
+}
+
+.shell .rack-harmony.compat-bpm {
+  color: #9a6310;
+  border-color: color-mix(in srgb, var(--led-amber) 34%, transparent);
+  background: color-mix(in srgb, var(--led-amber) 10%, transparent);
+}
+
 .shell .rack-thumb:has(img) {
   border: 0;
   outline: 0;
@@ -1043,7 +1108,8 @@
 .shell .io-btns .te-btn,
 .shell .trim-nudge-keys > .te-btn,
 .shell .trim-set-key,
-.shell .rack .rack-width-key {
+.shell .rack .rack-width-key,
+.shell .sequence-review .sequence-unified-transport .te-btn {
   height: var(--key-h-s);
   min-height: var(--key-h-s);
   min-width: var(--key-h-s);

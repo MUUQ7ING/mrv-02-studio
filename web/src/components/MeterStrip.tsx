@@ -13,7 +13,7 @@ import type { MixReading } from './SequenceMix';
 const SEGMENTS = Array.from({ length: 22 }, (_, i) => i);
 
 export function MeterStrip() {
-  const { videoRef, isPlaying, activeSong, activeMediaUrl } = useStudioStore();
+  const { videoRef, isPlaying, activeSong, activePlaybackUrl } = useStudioStore();
   const [snap, setSnap] = useState<AudioMeterSnapshot>(IDLE_METER_SNAPSHOT);
   const [peakSegL, setPeakSegL] = useState(0);
   const [peakSegR, setPeakSegR] = useState(0);
@@ -28,7 +28,7 @@ export function MeterStrip() {
   });
 
   useEffect(() => {
-    if (!isPlaying || !activeMediaUrl) {
+    if (!isPlaying || !activePlaybackUrl) {
       setSnap(IDLE_METER_SNAPSHOT);
       setPeakSegL(0);
       setPeakSegR(0);
@@ -76,7 +76,7 @@ export function MeterStrip() {
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [isPlaying, activeMediaUrl, videoRef]);
+  }, [isPlaying, activePlaybackUrl, videoRef]);
 
   const lufsText = snap.active && snap.hasSignal ? `${snap.lufs.toFixed(1)} LUFS` : '— LUFS';
   const normReady = Boolean(activeSong?.has_normalized);

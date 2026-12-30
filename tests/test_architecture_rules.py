@@ -19,6 +19,7 @@ SERVICE_MODULES = frozenset({
     "qq_music",
     "remotion_runner",
     "schema",
+    "system_fonts",
 })
 PATCH_SEAM_FILES = [
     *sorted((BASE_PATH / "api").rglob("*.py")),
@@ -322,3 +323,20 @@ def test_no_gray_market_or_reverse_crypto_symbols_in_public_repo():
             if token in text:
                 violations.append(f"{path.relative_to(BASE_PATH)}: {token}")
     assert not violations, f"Disallowed compliance-sensitive symbols found: {violations}"
+
+
+def test_web_html_declares_css_layer_order_before_stylesheets():
+    """Guard against Vite CSS chunk splitting reversing @layer precedence when LightningCSS strips layers.css's statement."""
+    layer_decl = re.compile(r"@layer\s+base\s*,\s*layout\s*,\s*components\s*,\s*theme\s*;")
+    for rel in ("web/index.html", "web/dist/index.html"):
+        html_path = BASE_PATH / rel
+        if not html_path.is_file():
+            continue
+        html = html_path.read_text(encoding="utf-8")
+        m_layer = layer_decl.search(html)
+        assert m_layer is not None, f"{rel} must declare '@layer base, layout, components, theme;' in <head>"
+        m_css = re.search(r'<link\b[^>]*rel=["\']stylesheet["\']', html)
+        if m_css is not None:
+            assert m_layer.start() < m_css.start(), (
+                f"{rel} must declare '@layer base, layout, components, theme;' before any stylesheet <link>"
+            )

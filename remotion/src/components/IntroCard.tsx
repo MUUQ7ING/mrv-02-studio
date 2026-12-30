@@ -102,7 +102,6 @@ export const PagedCopy: React.FC<{
         pointerEvents: 'none',
       }}>
         <div style={{
-          fontFamily: '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif',
           fontSize: 46, lineHeight: 1.8, fontWeight: 600, color: '#fff', textAlign: 'center',
           whiteSpace: 'pre-wrap', letterSpacing: '0.06em', textShadow: '0 4px 24px #000d',
         }}>

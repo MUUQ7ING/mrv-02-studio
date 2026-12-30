@@ -65,6 +65,23 @@ export const AUDIO_OVERLAY_MODIFIERS: readonly VisualModifierId[] =
 export const BACKDROP_MODIFIERS: readonly VisualModifierId[] =
   VISUAL_MODIFIER_REGISTRY.filter((spec) => spec.layer === 'backdrop').map((spec) => spec.id);
 
+/** Modifiers that need a cover standing on the stage to act on. */
+export const COVER_MODIFIERS: readonly VisualModifierId[] = ['float_3d', 'vinyl_sleeve'];
+
+/** What the MV stage shows when a song has no MV. */
+export const stageWithoutVideo = (modifiers: Iterable<string>): 'fluid' | 'cover' => {
+  const active = new Set(modifiers);
+  return COVER_MODIFIERS.some((id) => active.has(id)) ? 'cover' : 'fluid';
+};
+
+/** bg_source: 0 = auto, 1 = blurred cover, 2 = MV, 3 = fluid. Auto is the fluid whenever there is no MV. */
+export const usesFluidBackdrop = (effect: string, bgSource: number, hasVideo: boolean): boolean => {
+  if (effect === 'fluid') return true;
+  if (effect === 'mv' && hasVideo) return false;
+  const source = Math.round(bgSource);
+  return source === 3 || (source === 0 && !hasVideo);
+};
+
 export interface ResolvedEffectsState {
   resolvedEffect: VisualEffectType;
   activeModifiers: Set<string>;
@@ -92,14 +109,14 @@ export const resolveEffectsState = (
   let resolvedEffect: VisualEffectType = 'none';
   if (!effect || effect === 'auto') {
     resolvedEffect = 'none';
-    if (isCoverMode && activeModifiers.size === 0) {
-      activeModifiers.add('beat_pulse');
-    }
   } else if (LEGACY_MODIFIER_EFFECTS.has(effect)) {
     resolvedEffect = 'none';
     activeModifiers.add(effect);
   } else {
     resolvedEffect = effect as VisualEffectType;
+  }
+  if (isCoverMode && (resolvedEffect === 'none' || resolvedEffect === 'mv')) {
+    resolvedEffect = stageWithoutVideo(activeModifiers);
   }
 
   const showWave = activeModifiers.has('waveform_aura');

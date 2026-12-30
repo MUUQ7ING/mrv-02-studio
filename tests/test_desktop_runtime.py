@@ -8,6 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from backend import remotion_runner
+from backend.settings import settings
+
 BASE_PATH = Path(__file__).resolve().parent.parent
 DESKTOP_DIR = BASE_PATH / "desktop"
 
@@ -17,6 +20,19 @@ def _node_bin() -> str | None:
     cur = os.environ.get("PATH", "")
     search_path = os.pathsep.join([*extra, cur])
     return shutil.which("node", path=search_path)
+
+
+def test_export_uses_the_renderer_shipped_with_the_app(isolated_env, monkeypatch):
+    bundled = isolated_env / "bundled-renderer"
+    package = bundled / "node_modules" / "@remotion" / "renderer" / "package.json"
+    package.parent.mkdir(parents=True)
+    package.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(settings, "bundled_renderer_dir", bundled)
+    monkeypatch.setattr(
+        remotion_runner.subprocess, "run", lambda *_a, **_k: pytest.fail("must not download a renderer")
+    )
+
+    assert remotion_runner.ensure_on_demand_renderer(isolated_env, {}) == bundled
 
 
 def test_lean_electron_config_and_privacy_staging():
@@ -43,6 +59,7 @@ def test_lean_electron_config_and_privacy_staging():
         DESKTOP_DIR / "src" / "main.cjs",
         DESKTOP_DIR / "scripts" / "prepare-bundle.mjs",
         DESKTOP_DIR / "scripts" / "prepare-runtime.mjs",
+        DESKTOP_DIR / "scripts" / "build-win-portable.mjs",
         DESKTOP_DIR / "scripts" / "fix-electron-mac.mjs",
         BASE_PATH / "remotion" / "prebundle.mjs",
         BASE_PATH / "remotion" / "render.mjs",

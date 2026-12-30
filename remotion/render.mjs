@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -41,7 +42,8 @@ function stagePrebuiltBundle(prebuiltDir) {
     if (entry.name === 'public') continue;
     const src = join(prebuiltDir, entry.name);
     const dst = join(stageDir, entry.name);
-    symlinkSync(src, dst, entry.isDirectory() ? 'junction' : 'file');
+    // Windows only lets administrators create file symlinks; the template is a few MB, so copy it.
+    cpSync(src, dst, { recursive: true });
   }
   symlinkSync(publicDir, join(stageDir, 'public'), 'junction');
   console.log('Remotion: using lightweight prebuilt template bundle');
@@ -132,7 +134,14 @@ try {
   const inputProps = JSON.parse(readFileSync(propsFile, 'utf8'));
   const serveUrl = await getBundle();
   const chromiumOptions = { gl: 'angle' };
-  const composition = await selectComposition({ serveUrl, id: 'MusicRecVideo', inputProps, chromiumOptions });
+  const browserExecutable = process.env.MRV_BROWSER_EXECUTABLE?.trim() || null;
+  const composition = await selectComposition({
+    serveUrl,
+    id: 'MusicRecVideo',
+    inputProps,
+    chromiumOptions,
+    browserExecutable,
+  });
   const { concurrency, jpegQuality, x264Preset } = parseRenderEnv();
   let emittedPercent = -1;
   await renderMedia({
@@ -145,6 +154,7 @@ try {
     x264Preset,
     ...(concurrency ? { concurrency } : {}),
     chromiumOptions,
+    browserExecutable,
     outputLocation,
     overwrite: true,
     onProgress({ progress, renderedFrames }) {

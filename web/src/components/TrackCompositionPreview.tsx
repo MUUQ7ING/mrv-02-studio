@@ -19,6 +19,7 @@ import { IconKey } from './ui/IconKey';
 import { TactileButton } from './ui/TactileButton';
 import { fmtSec, formatEstimatedExportSize, parseSec } from '../utils/time';
 import { expandPlaylistSegments, getIntroFrames, resolveIncomingStyle } from '../../../remotion/src/utils/segments';
+import { resolveDisplayIndex } from '../../../remotion/src/utils/indexOrder';
 import { CompactPreviewProvider } from '../../../remotion/src/utils/audioAnalysisContext';
 import { useAvailableOverlayAssets } from '../utils/overlayAssets';
 import type { PlaylistConfig } from '../../../remotion/src/types';
@@ -113,14 +114,26 @@ export default function TrackCompositionPreview({ full = false, inspectorTab = '
       ? playlist.songs.map((song, index) => index === activeIdx ? applyDrafts(song) : song)
       : previewSong ? [applyDrafts(previewSong)] : [];
     const singleSong = full ? undefined : songs[0];
-    if (singleSong && resolveIncomingStyle(singleSong, playlist) === 'lyric_glow') {
-      const fps = playlist.fps || 60;
-      const sourceSongs = playlist.songs.map((song, index) => index === activeIdx ? singleSong : song);
-      const entry = activeClipIdx === 0 ? expandPlaylistSegments({ ...playlist, songs: sourceSongs }, fps)
-        .find(segment => segment.songIndex === activeIdx && segment.clipIndex === 0) : undefined;
-      songs[0] = entry?.lyricGlowFrames
-        ? { ...singleSong, lyric_glow_return: entry.lyricGlowFrames / fps }
-        : { ...singleSong, transition_style: 'none' };
+    if (singleSong) {
+      let nextSingle = singleSong;
+      if (resolveIncomingStyle(singleSong, playlist) === 'lyric_glow') {
+        const fps = playlist.fps || 60;
+        const sourceSongs = playlist.songs.map((song, index) => index === activeIdx ? singleSong : song);
+        const entry = activeClipIdx === 0 ? expandPlaylistSegments({ ...playlist, songs: sourceSongs }, fps)
+          .find(segment => segment.songIndex === activeIdx && segment.clipIndex === 0) : undefined;
+        nextSingle = entry?.lyricGlowFrames
+          ? { ...singleSong, lyric_glow_return: entry.lyricGlowFrames / fps }
+          : { ...singleSong, transition_style: 'none' };
+      }
+      songs[0] = {
+        ...nextSingle,
+        display_index: resolveDisplayIndex(
+          activeIdx,
+          playlist.songs.length,
+          playlist.index_order,
+          nextSingle.display_index,
+        ),
+      };
     }
     const composition: PlaylistConfig = {
       ...playlist,
@@ -147,11 +160,10 @@ export default function TrackCompositionPreview({ full = false, inspectorTab = '
   }, [playlist, previewSong, previewClip, full, activeIdx, activeClipIdx, draft, fxScope, fxDraft, songFxDraft, clipFxDraft, hudDraft, songHudDraft, available]);
   const fps = playlist.fps || 60;
   const segments = useMemo(() => {
-    let frame = 0;
     return expandPlaylistSegments(inputProps.playlist, fps).map(segment => {
-      const start = frame;
-      frame += segment.durationFrames - segment.transitionAfterFrames + segment.blackAfterFrames;
-      return { ...segment, start, next: frame };
+      const start = segment.startFrame;
+      const next = start + segment.durationFrames - segment.stepOverlapFrames + segment.blackAfterFrames;
+      return { ...segment, start, next };
     });
   }, [inputProps, fps]);
   const frames = segments.at(-1)?.next ?? 0;
@@ -210,6 +222,15 @@ export default function TrackCompositionPreview({ full = false, inspectorTab = '
     if (instance) seekSequence(Math.max(0, Math.min(frames - 1, instance.getCurrentFrame() + delta)));
   };
   const seekPrevious = () => { if (previousSegment) seekSequence(previousSegment.start); };
+  const auditionOverlap = (overlapStartFrame: number) => {
+    const target = Math.max(0, overlapStartFrame - Math.round(1.5 * fps));
+    seekSequence(target);
+    player.current?.play();
+  };
+  const selectClipOnTimeline = (songIndex: number, clipIndex: number) => {
+    selectionFromPlayhead.current = { songIndex, clipIndex };
+    selectSong(songIndex, clipIndex);
+  };
   const seekNext = () => { if (nextSegment) seekSequence(onIntro ? introFrames : nextSegment.start); };
 
   useShortcutActions(!full || !frames ? {} : {
@@ -433,6 +454,8 @@ export default function TrackCompositionPreview({ full = false, inspectorTab = '
             selectedIndex={activeView === 'song' ? selectedSegmentIndex : -1}
             focusClipRequest={focusClipRequest}
             onSeek={seekSequence}
+            onSelectClip={selectClipOnTimeline}
+            onAuditionOverlap={auditionOverlap}
             onTrimStart={() => player.current?.pause()}
             onZoomChange={setSequenceZoom}
             transportStart={(

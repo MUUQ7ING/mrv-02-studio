@@ -143,6 +143,11 @@ def test_hud_style_roundtrip_and_validation(tmp_path):
     assert loaded.songs[0].hud_style.title_size == 52
     assert loaded.songs[0].hud_style.show_lyrics is False
 
+    assert HudStyleParams(font_family="Source Han Serif SC").font_family == "Source Han Serif SC"
+    assert HudStyleParams(font_family="").font_family == ""
+    with pytest.raises(ValidationError):
+        HudStyleParams(font_family='X"; background: url(http://example.com)')
+
     with pytest.raises(ValidationError):
         HudStyleParams(index_color="not-a-hex")
 
@@ -203,3 +208,22 @@ def test_beat_sync_schema_fields_roundtrip_and_validation(tmp_path):
         TransitionConfig(video_beats=12.0)
     with pytest.raises(ValidationError):
         VisualParams(beat_decay=50)
+
+
+def test_index_order_roundtrip_and_validation(tmp_path):
+    import pytest
+    from pydantic import ValidationError
+
+    assert PlaylistConfig().index_order == "asc"
+
+    target = tmp_path / "playlist.json"
+    pl = PlaylistConfig(
+        index_order="desc",
+        songs=[SongItem(title="Track 1", artist="A"), SongItem(title="Track 2", artist="B")],
+    )
+    save_playlist(pl, target)
+    loaded = load_playlist(target)
+    assert loaded.index_order == "desc"
+
+    with pytest.raises(ValidationError):
+        PlaylistConfig(index_order="random")

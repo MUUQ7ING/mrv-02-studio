@@ -636,6 +636,11 @@ def render_playlist_audio_transitions(
         if incoming_black and float(_song_get(incoming_black, "duration", 0) or 0) > 0:
             continue
 
+        # Explicit A/B dual-track audio_overlap is mixed live across the full overlap span in Remotion.
+        in_overlap = float(_song_get(in_song, "audio_overlap", 0) or 0)
+        if in_overlap > 0:
+            continue
+
         out_bpm, out_key = _load_song_beat_info(out_song, base_dir)
         in_bpm, in_key = _load_song_beat_info(in_song, base_dir)
         requested = str(_song_get(in_song, "audio_transition", "inherit") or "inherit")

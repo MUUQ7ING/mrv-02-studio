@@ -4,6 +4,7 @@ import {
   visualParamKeys,
   type ResolvedVisualParams,
 } from '../../../remotion/src/utils/visualParams';
+import { stageWithoutVideo } from '../../../remotion/src/effects/registry';
 import { transferClipToken } from '../utils/time';
 import { VISUAL_EFFECT_OPTIONS, VISUAL_MODIFIER_OPTIONS, type SongClip, type SongItem } from '../types/studio';
 
@@ -27,6 +28,19 @@ export function stageSelection(effect: string, active: string[] = []) {
     visual_effect: stages.has(effect) ? effect : legacyCoverEffects.has(effect) ? 'cover' : 'mv',
     visual_modifiers: [...new Set([...active.filter(modifier => modifiers.has(modifier)), ...legacyModifiers])],
   };
+}
+
+export function songHasNoMv(song: SongItem): boolean {
+  return song.media_source === 'netease_cover' || Boolean(song.has_audio && !song.has_file && !song.has_normalized);
+}
+
+/** The stage actually on screen: a song without an MV plays its MV stage as the fluid (or as the cover it needs). */
+export function shownStage(song: SongItem, effect: string, active: string[]): string {
+  return effect === 'mv' && songHasNoMv(song) ? stageWithoutVideo(active) : effect;
+}
+
+export function stageOptions(song: SongItem) {
+  return songHasNoMv(song) ? VISUAL_EFFECT_OPTIONS.filter(option => option.value !== 'mv') : VISUAL_EFFECT_OPTIONS;
 }
 
 export function readFxPreset(song: SongItem, clip?: SongClip | null): FxPreset {

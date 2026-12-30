@@ -84,20 +84,54 @@ async function fetchDemoJson<T>(relPath: string): Promise<T | null> {
   return (await jsonCache.get(url)) as T | null;
 }
 
+const DEMO_HARMONY_DEFAULTS: Record<string, { detected_bpm: number; camelot_key: string; musical_key: string }> = {
+  'demo-signal-horizon': { detected_bpm: 120, camelot_key: '8B', musical_key: 'C major' },
+  'demo-amber-transit': { detected_bpm: 124, camelot_key: '8B', musical_key: 'C major' },
+  'demo-midnight-telemetry': { detected_bpm: 128, camelot_key: '9B', musical_key: 'G major' },
+};
+
+const DEMO_SYSTEM_FONTS = [
+  { family: 'PingFang SC', label: '苹方 (PingFang SC)', chinese: true },
+  { family: 'Hiragino Sans GB', label: '冬青黑体 (Hiragino Sans GB)', chinese: true },
+  { family: 'Songti SC', label: '宋体 (Songti SC)', chinese: true },
+  { family: 'Kaiti SC', label: '楷体 (Kaiti SC)', chinese: true },
+  { family: 'Archivo', label: 'Archivo', chinese: false },
+  { family: 'Space Grotesk', label: 'Space Grotesk', chinese: false },
+  { family: 'Space Mono', label: 'Space Mono', chinese: false },
+  { family: 'Georgia', label: 'Georgia', chinese: false },
+];
+
+function enrichDemoPlaylist(pl: PlaylistConfig): PlaylistConfig {
+  return {
+    ...pl,
+    songs: (pl.songs || []).map((song) => {
+      const defaults = song.song_id ? DEMO_HARMONY_DEFAULTS[song.song_id] : undefined;
+      if (!defaults) return song;
+      return {
+        ...song,
+        detected_bpm: song.detected_bpm ?? defaults.detected_bpm,
+        camelot_key: song.camelot_key || defaults.camelot_key,
+        musical_key: song.musical_key || defaults.musical_key,
+      };
+    }),
+  };
+}
+
 async function readPlaylist(): Promise<PlaylistConfig> {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) return JSON.parse(saved) as PlaylistConfig;
+    if (saved) return enrichDemoPlaylist(JSON.parse(saved) as PlaylistConfig);
   } catch {
     // ignore storage errors
   }
   const bundled = await fetchDemoJson<PlaylistConfig>('playlist.json');
-  if (bundled) return structuredClone(bundled);
+  if (bundled) return enrichDemoPlaylist(structuredClone(bundled));
   return {
     project_id: 'demo',
     output_sequence_name: 'MRV-02 Telemetry Showcase (CC0)',
     resolution: { width: 1920, height: 1080 },
     fps: 60,
+    index_order: 'asc',
     intro: {
       enabled: false,
       text: '',
@@ -452,6 +486,10 @@ export async function publicDemoResponse(url: string, init?: RequestInit): Promi
 
   if (path === '/api/youtube/cookies') {
     return Response.json({ configured: false });
+  }
+
+  if (path === '/api/fonts') {
+    return Response.json({ fonts: DEMO_SYSTEM_FONTS });
   }
 
   if (path === '/api/logs/clear') {

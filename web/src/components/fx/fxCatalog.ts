@@ -43,7 +43,9 @@ const modifierMeta: Partial<Record<VisualModifierId, {
   conflictsWithEffects?: readonly VisualEffectMode[];
   conflictsWithModifiers?: readonly VisualModifierId[];
 }>> = {
-  beat_pulse: { requires: ['audio'] },
+  beat_pulse: { requires: ['audio'], conflictsWithEffects: ['fluid'] },
+  float_3d: { conflictsWithEffects: ['fluid'] },
+  vinyl_sleeve: { conflictsWithEffects: ['fluid'] },
   spectrum_terrain: { requires: ['audio'] },
   waveform_aura: { requires: ['audio'] },
   cyber_hud: { requires: ['audio'] },

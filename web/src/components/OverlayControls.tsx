@@ -70,7 +70,8 @@ function visibleFrame(span: { from: number; to: number }, fps: number) {
 }
 
 function globalFrame(segments: ExpandedSegment[], index: number, localFrame: number) {
-  return segments.slice(0, index).reduce((frame, segment) => frame + segment.durationFrames - segment.transitionAfterFrames + segment.blackAfterFrames, localFrame);
+  const seg = segments[index];
+  return seg ? seg.visualStartFrame + localFrame : localFrame;
 }
 
 export function OutroControls({ onPreview }: { onPreview?: (frame: number) => void }) {

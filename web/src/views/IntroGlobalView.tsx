@@ -10,7 +10,7 @@ import { TactileButton } from '../components/ui/TactileButton';
 import { usePlaylistSegments } from '../state/usePlaylistSegments';
 import { useStudioStore } from '../state/useStudioStore';
 import * as api from '../api/client';
-import { getAudioTransitionOptions, getVideoTransitionOptions, type AudioTransitionStyle, type IntroBgMode } from '../types/studio';
+import { getAudioTransitionOptions, getVideoTransitionOptions, type AudioTransitionStyle, type IndexOrder, type IntroBgMode } from '../types/studio';
 
 function visibleFrame(span: { from: number; to: number }, fps: number) {
   return span.from + Math.min(Math.floor((span.to - span.from - 1) / 2), Math.round(fps * 0.35));
@@ -55,6 +55,7 @@ export function IntroGlobalView({ embedded = false, onPreview }: { embedded?: bo
     totalDurationStr,
     updateIntroField,
     setIntroBgMode,
+    setIndexOrder,
     updateGlobalTransition,
     updateOutro,
     savePlaylist,
@@ -65,6 +66,7 @@ export function IntroGlobalView({ embedded = false, onPreview }: { embedded?: bo
   const [subTab, setSubTab] = useState<'intro' | 'transition'>('intro');
 
   const intro = playlist.intro;
+  const indexOrder: IndexOrder = playlist.index_order === 'desc' ? 'desc' : 'asc';
   const transition = playlist.transition;
   const audioStyle = transition.audio_style || 'equal_power';
   const videoStyle = transition.video_style || 'cross_dissolve';
@@ -120,7 +122,7 @@ export function IntroGlobalView({ embedded = false, onPreview }: { embedded?: bo
             value={subTab}
             onChange={setSubTab}
             options={[
-              { value: 'intro', label: 'Intro & Outro', testId: 'intro-subtab-intro', tooltip: '开场白与结尾文案' },
+              { value: 'intro', label: 'Intro & Outro', testId: 'intro-subtab-intro', tooltip: '开场白、结尾文案与序号方向' },
               { value: 'transition', label: 'Transition & Output', testId: 'intro-subtab-transition', tooltip: '全局转场与输出规格' },
             ]}
           />
@@ -296,6 +298,31 @@ export function IntroGlobalView({ embedded = false, onPreview }: { embedded?: bo
                         )}
                       </>
                     )}
+                  </div>
+                </Bay>
+
+                <Bay
+                  title={<PanelLegend label="序号方向" legend="Track Index" />}
+                  right={
+                    <span className="mono" data-testid="index-order-badge">
+                      {indexOrder === 'desc'
+                        ? `#${trackCount > 0 ? String(trackCount).padStart(2, '0') : 'N'} → #01`
+                        : `#01 → #${trackCount > 0 ? String(trackCount).padStart(2, '0') : 'N'}`}
+                    </span>
+                  }
+                >
+                  <div className="field">
+                    <div className="fx-block-title" id="index-order-label">DIRECTION</div>
+                    <div role="group" aria-labelledby="index-order-label">
+                      <Segmented<IndexOrder>
+                        value={indexOrder}
+                        onChange={setIndexOrder}
+                        options={[
+                          { value: 'asc', label: '01 → N', tooltip: '正序编号（从 #01 递增至最后一首）', testId: 'index-order-asc' },
+                          { value: 'desc', label: 'N → 01', tooltip: '倒序编号（从总数倒数至 #01，适合倒数榜单）', testId: 'index-order-desc' },
+                        ]}
+                      />
+                    </div>
                   </div>
                 </Bay>
               </div>

@@ -1,10 +1,10 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Unlink } from 'lucide-react';
 import { canDecodeAudioUrl } from '../../../../remotion/src/utils/audioSources';
-import { stageSelection, type FxPreset } from '../../state/fxPreset';
+import { shownStage, stageOptions, stageSelection, type FxPreset } from '../../state/fxPreset';
 import type { StagePresetController, StagePresetDraft } from '../../state/useStagePresetDraft';
 import { useStudioStore } from '../../state/useStudioStore';
-import { VISUAL_EFFECT_OPTIONS, type VisualModifierId } from '../../types/studio';
+import type { VisualModifierId } from '../../types/studio';
 import { PresetEncoder } from '../ui/PresetEncoder';
 import { Segmented } from '../ui/Segmented';
 import { TactileButton } from '../ui/TactileButton';
@@ -94,9 +94,10 @@ export function FxRack({
       storedModifiers,
     );
 
-  const effect = !useFxDraft && storedEffect === 'inherit' ? 'inherit' : selection.visual_effect;
-  const effectiveVisualEffect = selection.visual_effect;
   const mods = selection.visual_modifiers;
+  const effectiveVisualEffect = shownStage(activeSong, selection.visual_effect, mods);
+  const effect = !useFxDraft && storedEffect === 'inherit' ? 'inherit' : effectiveVisualEffect;
+  const effectOptions: Array<{ value: string; label: string }> = stageOptions(activeSong);
 
   const media = activeSong.has_normalized
     ? activeSong.normalized_path
@@ -107,7 +108,7 @@ export function FxRack({
         : '';
   const hasAudio = canDecodeAudioUrl(media);
 
-  const visualActive = effect !== 'mv' && effect !== 'inherit';
+  const visualActive = selection.visual_effect !== 'mv';
   const modsActive = mods.length > 0;
 
   const handleScopeChange = (next: FxScope) => {
@@ -273,7 +274,7 @@ export function FxRack({
           label={isClipScope ? `CLIP ${activeClipIdx + 1} STAGE` : 'VISUAL STAGE'}
           tone="orange"
           status={effect === 'inherit' ? 'INHERIT' : visualActive ? 'CUSTOM' : 'AUTO'}
-          options={isClipScope ? [{ value: 'inherit', label: '跟随整曲' }, ...VISUAL_EFFECT_OPTIONS] : VISUAL_EFFECT_OPTIONS}
+          options={isClipScope ? [{ value: 'inherit', label: '跟随整曲' }, ...effectOptions] : effectOptions}
           value={effect}
           preview={draft?.visual}
           testId="fx-visual-select"

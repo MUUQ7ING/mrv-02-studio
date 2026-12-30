@@ -11,6 +11,7 @@ export type {
 } from './generated';
 
 export type { BeatHighlight, BeatKeyInfo, BeatMap } from '../../../remotion/src/types';
+export type { IndexOrder } from '../../../remotion/src/utils/indexOrder';
 
 export const RUNTIME_SONG_FIELDS = [
   'has_file',
@@ -22,6 +23,9 @@ export const RUNTIME_SONG_FIELDS = [
   'has_beat',
   'has_audio',
   'audio_size_mb',
+  'detected_bpm',
+  'camelot_key',
+  'musical_key',
 ] as const;
 
 export type RuntimeSongField = (typeof RUNTIME_SONG_FIELDS)[number];
@@ -80,6 +84,7 @@ export type TransitionStyle =
 
 export type VisualEffectMode =
   | 'mv'
+  | 'fluid'
   | 'cover'
   | 'lyric_stage';
 
@@ -105,6 +110,9 @@ export interface SongRuntimeFields {
   has_beat?: boolean;
   has_audio?: boolean;
   audio_size_mb?: number;
+  detected_bpm?: number | null;
+  camelot_key?: string;
+  musical_key?: string;
 }
 
 export type SongItem = GeneratedSongItem &
@@ -378,6 +386,7 @@ export function getVideoTransitionOptions(current: string) {
 
 export const VISUAL_EFFECT_OPTIONS: Array<{ value: VisualEffectMode; label: string }> = [
   { value: 'mv', label: 'MV' },
+  { value: 'fluid', label: '流体背景' },
   { value: 'cover', label: '封面' },
   { value: 'lyric_stage', label: '侧立封面 + 歌词' },
 ];

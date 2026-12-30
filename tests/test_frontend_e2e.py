@@ -25,7 +25,7 @@ from backend.tasks import tasks
 
 FIXTURE_MEDIA_DIR = Path(__file__).resolve().parent / "fixtures" / "media"
 VIEWPORTS = ((1440, 900), (1280, 800), (1024, 768), (900, 700))
-ALL_VISUAL_EFFECTS = ("mv", "cover", "lyric_stage")
+ALL_VISUAL_EFFECTS = ("mv", "fluid", "cover", "lyric_stage")
 ALL_VISUAL_MODIFIERS = ("beat_pulse", "float_3d", "glitch", "retro_crt")
 
 
@@ -2104,7 +2104,7 @@ def test_stage_fx_readouts_select_presets_and_modifier_rail_scrolls(browser_page
     visual = page.get_by_test_id("fx-visual-select-readout")
     visual.click()
     choices = page.get_by_role("menu", name="VISUAL STAGE")
-    expect(choices.get_by_role("menuitemradio")).to_have_count(3)
+    expect(choices.get_by_role("menuitemradio")).to_have_count(4)
     choices.get_by_role("menuitemradio", name="封面", exact=True).click()
     expect(choices).to_be_hidden()
     expect(visual).to_have_attribute("data-value", "cover")
@@ -2448,7 +2448,7 @@ def test_fx_preview_cyber_spectrum_responds_to_different_frequency_bands(browser
     _goto_studio(page, url)
     page.get_by_test_id("tab-stage").click()
     _fx_modifier(page, "cyber_hud").click()
-    expect(page.get_by_test_id("audio-stage-cover")).to_be_visible()
+    expect(page.get_by_test_id("fluid-backdrop")).to_be_visible()
     page.get_by_test_id("monitor-stage").focus()
     page.keyboard.press("Shift+ArrowLeft")
     _expect_contains(page.locator(".monitor-playhead"), "0:01.0")
@@ -2487,7 +2487,7 @@ def test_fx_preview_glitch_triggers_without_scaling(browser_page, seeded_playlis
     playlist = json.loads(path.read_text())
     playlist["songs"][0].update(
         file_path="", normalized_path="", audio_path="audio/glitch.wav", media_source="local",
-        end="0:02.8", visual_effect="none", visual_modifiers=["glitch"],
+        end="0:02.8", visual_effect="cover", visual_modifiers=["glitch"],
     )
     save_playlist(playlist, path)
 
@@ -2513,6 +2513,108 @@ def test_fx_preview_glitch_triggers_without_scaling(browser_page, seeded_playlis
     expect(glitch).to_have_attribute("style", re.compile(r"transform: translate.*skewX"))
     assert "scale(" not in glitch.get_attribute("style")
     expect(page.get_by_test_id("audio-stage-cover")).to_have_attribute("style", re.compile(r"scale\(1\.0(?!000\))"))
+    runtime.assert_clean()
+
+
+def test_installed_font_applies_to_hud_and_lyrics(browser_page, seeded_playlist, monkeypatch):
+    from backend import system_fonts
+    from playwright.sync_api import expect
+
+    fonts = [
+        {"family": "Demo Serif SC", "label": "示例宋体", "chinese": True},
+        {"family": "Demo Round SC", "label": "示例圆体", "chinese": True},
+        {"family": "Demo Sans", "label": "Demo Sans", "chinese": False},
+    ]
+    monkeypatch.setattr(system_fonts, "list_font_families", lambda: fonts)
+    _seed_sync_lyrics_media(seeded_playlist)
+    path = seeded_playlist / "playlist.json"
+    playlist = json.loads(path.read_text())
+    playlist["songs"][0].update(visual_effect="lyric_stage", visual_modifiers=[])
+    save_playlist(playlist, path)
+
+    page, url, runtime = browser_page
+    page.set_viewport_size({"width": 1860, "height": 1000})
+    _goto_studio(page, url)
+    page.get_by_role("button", name="切换到 FX 特效预览").click()
+    page.get_by_test_id("hud-edge-dock-edge-tab").click()
+    hud = page.get_by_test_id("hud-companion")
+    trigger = hud.get_by_test_id("hud-font-picker-trigger")
+    expect(trigger).to_have_text("更多字体")
+    trigger.click()
+    search = hud.get_by_test_id("hud-font-search")
+    expect(search).to_be_focused()
+    options = hud.get_by_role("option")
+    expect(options).to_have_count(3)
+    search.fill("圆体")
+    expect(options).to_have_count(1)
+    search.press("Enter")
+
+    expect(trigger).to_have_text("示例圆体")
+    expect(hud.get_by_test_id("hud-font-serif")).not_to_have_class(re.compile("is-pressed"))
+    chosen = re.compile(r'^"?Demo Round SC"?, .*serif$')
+    expect(page.locator('[data-hud-part="index"]')).to_have_css("font-family", chosen)
+    expect(page.get_by_test_id("lyric-stage-lyrics")).to_have_css("font-family", chosen)
+
+    search.fill("nothing like this")
+    expect(hud.get_by_text("没有找到这款字体")).to_be_visible()
+    search.press("Escape")
+    expect(search).to_have_count(0)
+    expect(trigger).to_be_focused()
+
+    page.keyboard.press("ControlOrMeta+s")
+    page.wait_for_function(
+        """async () => (await (await fetch('/api/playlist')).json()).hud_style?.font_family === 'Demo Round SC'""",
+        timeout=5000,
+    )
+    hud.get_by_test_id("hud-font-sans").click()
+    expect(trigger).to_have_text("更多字体")
+    expect(page.get_by_test_id("lyric-stage-lyrics")).to_have_css("font-family", re.compile("sans-serif$"))
+    runtime.assert_clean()
+
+
+def test_song_without_mv_plays_on_the_fluid_backdrop(browser_page, seeded_playlist):
+    from playwright.sync_api import expect
+
+    shutil.copyfile(FIXTURE_MEDIA_DIR / "sine-audio.mp3", seeded_playlist / "audio" / "song_a.mp3")
+    path = seeded_playlist / "playlist.json"
+    playlist = json.loads(path.read_text())
+    playlist["songs"][0].update(
+        file_path="", normalized_path="", audio_path="audio/song_a.mp3", media_source="local",
+        start="0:00", end="0:02.8", visual_effect="auto", visual_modifiers=[], clips=[],
+    )
+    save_playlist(playlist, path)
+
+    page, url, runtime = browser_page
+    page.set_viewport_size({"width": 1700, "height": 1000})
+    _goto_studio(page, url)
+    page.get_by_test_id("tab-stage").click()
+
+    readout = page.get_by_test_id("fx-visual-select-readout")
+    expect(readout).to_have_attribute("data-value", "fluid")
+    readout.click()
+    menu = page.get_by_role("menu", name="VISUAL STAGE")
+    expect(menu.get_by_role("menuitemradio")).to_have_count(3)
+    expect(menu.get_by_role("menuitemradio", name="MV", exact=True)).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(_fx_modifier(page, "float_3d")).to_be_disabled()
+    expect(_fx_modifier(page, "beat_pulse")).to_be_disabled()
+
+    lab = page.get_by_test_id("fx-companion")
+    expect(lab.get_by_test_id("fx-card-fluid")).to_be_visible()
+    expect(lab.get_by_test_id("fx-card-cover")).to_have_count(0)
+    lab.get_by_test_id("fx-param-fluid_saturation").press("Home")
+    expect(page.get_by_test_id("fluid-backdrop")).to_be_visible()
+    expect(page.get_by_test_id("audio-stage-cover")).to_have_count(0)
+
+    lab.get_by_test_id("fx-companion-effect-readout").click()
+    lab.get_by_role("menuitemradio", name="封面", exact=True).click()
+    expect(page.get_by_test_id("fluid-backdrop")).to_be_visible()
+    expect(page.get_by_test_id("audio-stage-cover")).to_be_visible()
+    expect(lab.get_by_test_id("fx-param-bg_blur")).to_have_count(0)
+    lab.get_by_test_id("fx-bg-source-1").click()
+    expect(page.get_by_test_id("audio-stage-cover-backdrop")).to_be_visible()
+    expect(page.get_by_test_id("fluid-backdrop")).to_have_count(0)
+    expect(lab.get_by_test_id("fx-param-bg_blur")).to_be_visible()
     runtime.assert_clean()
 
 
@@ -6067,5 +6169,209 @@ def test_companion_undo_redo_covers_fx_hud_drafts_apply_and_intro(browser_page, 
     # One single Mod+Z must jump straight back to initial_radius (not an intermediate tick)
     page.keyboard.press(f"{mod}+z")
     expect(knob).to_have_attribute("aria-valuenow", initial_radius)
+    runtime.assert_clean()
+
+
+def test_intro_global_index_order_toggle_updates_rack_preview_and_persists(browser_page, seeded_playlist):
+    from playwright.sync_api import expect
+
+    page, url, runtime = browser_page
+    _goto_studio(page, url)
+
+    page.get_by_test_id("rack-intro").click()
+    expect(page.get_by_test_id("index-order-badge")).to_have_text("#01 → #02")
+    expect(page.get_by_test_id("rack-song-0").locator(".rack-num")).to_have_text("01")
+    expect(page.get_by_test_id("rack-song-1").locator(".rack-num")).to_have_text("02")
+
+    page.get_by_test_id("index-order-desc").click()
+    expect(page.get_by_test_id("index-order-badge")).to_have_text("#02 → #01")
+    expect(page.get_by_test_id("rack-song-0").locator(".rack-num")).to_have_text("02")
+    expect(page.get_by_test_id("rack-song-1").locator(".rack-num")).to_have_text("01")
+
+    page.get_by_test_id("rack-song-0").click()
+    expect(page.locator(".deck-command-bar .deck-index")).to_have_text("02")
+    page.get_by_role("button", name="切换到 FX 特效预览").click()
+    expect(page.locator(".song-effect-preview").get_by_text("#02", exact=True)).to_be_visible()
+
+    with page.expect_response(lambda r: r.url.endswith("/api/playlist") and r.request.method == "POST" and r.ok):
+        page.get_by_test_id("topbar-save-btn").click()
+
+    saved = json.loads((seeded_playlist / "playlist.json").read_text(encoding="utf-8"))
+    assert saved["index_order"] == "desc"
+
+    page.reload(wait_until="domcontentloaded")
+    expect(page.get_by_test_id("rack-song-0").locator(".rack-num")).to_have_text("02")
+    expect(page.get_by_test_id("rack-song-1").locator(".rack-num")).to_have_text("01")
+    page.get_by_test_id("rack-intro").click()
+    expect(page.get_by_test_id("index-order-badge")).to_have_text("#02 → #01")
+    expect(page.get_by_test_id("index-order-desc").locator("xpath=..")).to_have_attribute("aria-selected", "true")
+    runtime.assert_clean()
+
+
+def test_sequence_dual_track_overlap_toggle_drag_persist_and_replay(browser_page, seeded_playlist):
+    from playwright.sync_api import expect
+
+    path = seeded_playlist / "playlist.json"
+    playlist = json.loads(path.read_text(encoding="utf-8"))
+    playlist["intro"]["enabled"] = False
+    playlist["transition"].update(video_style="cross_dissolve", video_duration=0.4, audio_style="equal_power")
+    for index, song in enumerate(playlist["songs"]):
+        video = f"raw/dual-track-{index}.mp4"
+        shutil.copyfile(FIXTURE_MEDIA_DIR / "project-review.mp4", seeded_playlist / video)
+        song.update(start="0:01", end="0:04", file_path=video, normalized_path="", audio_path="")
+    save_playlist(playlist, path)
+
+    page, url, runtime = browser_page
+    _goto_studio(page, url)
+
+    page.get_by_role("tab", name="Sequence Edit").click()
+    toggle = page.get_by_test_id("sequence-track-lanes-toggle")
+    track = page.get_by_test_id("sequence-tape-track")
+
+    # Default view is 1T with waveform + ruler; switching 1T -> 2T keeps identical 60px height (16px ruler + 44px body, matching Track Edit)
+    expect(toggle).to_have_attribute("data-lanes", "1T")
+    expect(page.get_by_test_id("sequence-timeline-ruler")).to_be_visible()
+    expect(page.get_by_test_id("sequence-dual-lanes")).to_be_hidden()
+    h_1t = track.bounding_box()["height"]
+    assert 59 <= h_1t <= 61, f"Expected 60px unified NLE height (16px ruler + 44px body), got {h_1t}px"
+
+    toggle.click()
+    expect(toggle).to_have_attribute("data-lanes", "2T")
+    expect(page.get_by_test_id("sequence-timeline-ruler")).to_be_visible()
+    expect(page.get_by_test_id("sequence-dual-lanes")).to_be_visible()
+    expect(page.get_by_test_id("sequence-lane-a")).to_be_visible()
+    expect(page.get_by_test_id("sequence-lane-b")).to_be_visible()
+    expect(page.get_by_test_id("sequence-lane-clip-0")).to_have_attribute("data-lane", "A")
+    expect(page.get_by_test_id("sequence-lane-clip-1")).to_have_attribute("data-lane", "B")
+    assert page.locator('[data-testid^="sequence-tape-waveform"]').count() == 0
+    h_2t = track.bounding_box()["height"]
+    assert abs(h_2t - h_1t) <= 1.0, f"1T/2T height mismatch: 1T={h_1t}px, 2T={h_2t}px"
+    assert page.evaluate("window.localStorage.getItem('mrv_sequence_track_lanes')") == "2T"
+
+    # Clicking on the top timecode ruler scrubs playhead cleanly in 2T
+    ruler = page.get_by_test_id("sequence-timeline-ruler")
+    ruler_box = ruler.bounding_box()
+    playhead = page.get_by_role("slider", name="Sequence playhead")
+    max_before = int(playhead.get_attribute("max") or "0")
+    page.mouse.click(ruler_box["x"] + ruler_box["width"] * 0.72, ruler_box["y"] + ruler_box["height"] * 0.5)
+    scrubbed_frame = int(playhead.input_value())
+    assert scrubbed_frame > max_before * 0.55
+
+    # Clicking Track A clip selects Song 1 without jumping the playhead
+    clip0 = page.get_by_test_id("sequence-lane-clip-0")
+    clip0.click()
+    expect(clip0).to_have_attribute("data-selected", "true")
+    assert abs(int(playhead.input_value()) - scrubbed_frame) <= 1
+
+    # Toggle 2T -> 1T -> 2T and verify localStorage persistence
+    toggle.click()
+    expect(toggle).to_have_attribute("data-lanes", "1T")
+    expect(page.get_by_test_id("sequence-dual-lanes")).to_be_hidden()
+    assert page.evaluate("window.localStorage.getItem('mrv_sequence_track_lanes')") == "1T"
+
+    toggle.click()
+    expect(toggle).to_have_attribute("data-lanes", "2T")
+    expect(page.get_by_test_id("sequence-dual-lanes")).to_be_visible()
+    assert page.evaluate("window.localStorage.getItem('mrv_sequence_track_lanes')") == "2T"
+
+    # Select Song 2 and set OVERLAP numerically in Entry & Cue
+    page.get_by_test_id("rack-song-1").click()
+    page.get_by_test_id("sequence-tab-cue").click()
+    overlap_input = page.get_by_test_id("cue-audio-overlap-input")
+    expect(overlap_input).to_be_visible()
+    overlap_input.fill("1.0")
+    overlap_input.press("Enter")
+
+    expect(page.get_by_test_id("sequence-overlap-zone-0")).to_be_visible()
+    expect(page.get_by_test_id("sequence-overlap-audition-0")).to_be_visible()
+    clip0_box = page.get_by_test_id("sequence-lane-clip-0").bounding_box()
+    clip1_box = page.get_by_test_id("sequence-lane-clip-1").bounding_box()
+    assert clip0_box is not None and clip1_box is not None
+    assert clip1_box["x"] < clip0_box["x"] + clip0_box["width"] - 8
+
+    # Keyboard nudge (+0.1s) on focused 2T clip and double-click reset (with undo)
+    clip1 = page.get_by_test_id("sequence-lane-clip-1")
+    clip1.focus()
+    clip1.press("ArrowLeft")
+    assert float(overlap_input.input_value()) == pytest.approx(1.1, abs=0.02)
+    clip1.dblclick()
+    assert float(overlap_input.input_value() or "0") == 0
+    page.get_by_test_id("undo-btn").click()
+    assert float(overlap_input.input_value()) == pytest.approx(1.1, abs=0.02)
+
+    # Drag clip 1 body horizontally left in 2T mode; Track A clip 0 must NOT drift mid-drag (viewport scale locked)
+    clip0_before = clip0.bounding_box()
+    clip1_box = clip1.bounding_box()
+    cx = clip1_box["x"] + clip1_box["width"] * 0.5
+    cy = clip1_box["y"] + clip1_box["height"] * 0.5
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    page.mouse.move(cx - 48, cy, steps=6)
+    clip0_mid = clip0.bounding_box()
+    assert abs(clip0_mid["x"] - clip0_before["x"]) <= 0.5, f"Track A drifted x mid-drag: {clip0_before} -> {clip0_mid}"
+    assert abs(clip0_mid["width"] - clip0_before["width"]) <= 0.5, f"Track A drifted width mid-drag: {clip0_before} -> {clip0_mid}"
+    page.mouse.up()
+
+    after_drag_val = float(overlap_input.input_value())
+    assert after_drag_val > 1.15
+
+    # Per-clip edge trim handle and draggable fade-in corner handle exist on 2T clip
+    expect(page.get_by_test_id("sequence-clip-trim-1-out")).to_be_attached()
+    fade_in_handle = page.get_by_test_id("sequence-fade-1-in")
+    expect(fade_in_handle).to_be_attached()
+    fbox = fade_in_handle.bounding_box()
+    assert fbox is not None
+    page.mouse.move(fbox["x"] + fbox["width"] * 0.5, fbox["y"] + fbox["height"] * 0.5)
+    page.mouse.down()
+    page.mouse.move(fbox["x"] + fbox["width"] * 0.5 + 32, fbox["y"] + fbox["height"] * 0.5, steps=4)
+    page.mouse.up()
+    # Double-click fade handle to restore default auto crossfade
+    fade_in_handle.dblclick()
+
+    # Click overlap tag to audition from 1.5s before overlapStart
+    page.get_by_test_id("sequence-overlap-audition-0").click()
+    page.wait_for_timeout(200)
+    page.get_by_test_id("transport-play").click()  # pause after audition check
+
+    # Save & reload persistence
+    with page.expect_response(lambda r: r.url.endswith("/api/playlist") and r.request.method == "POST" and r.ok):
+        page.get_by_test_id("topbar-save-btn").click()
+
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["songs"][1]["audio_overlap"] == pytest.approx(after_drag_val, abs=0.02)
+
+    page.reload(wait_until="domcontentloaded")
+    page.get_by_role("tab", name="Sequence Edit").click()
+    expect(page.get_by_test_id("sequence-track-lanes-toggle")).to_have_attribute("data-lanes", "2T")
+    expect(page.get_by_test_id("sequence-overlap-zone-0")).to_be_visible()
+
+    # Playback through overlap + backward-seek replay
+    playhead = page.get_by_role("slider", name="Sequence playhead")
+    total_max = int(playhead.get_attribute("max") or "0")
+    assert total_max > 0 and total_max < 360  # shortened by audio_overlap
+
+    def seek(frame):
+        playhead.evaluate("""(slider, frame) => {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, String(frame));
+          slider.dispatchEvent(new Event('input', {bubbles: true}));
+        }""", frame)
+
+    overlap_frames = round(after_drag_val * 60)
+    overlap_start = 180 - overlap_frames
+    play = page.get_by_test_id("transport-play")
+
+    seek(max(0, overlap_start - 12))
+    play.click()
+    page.wait_for_function(
+        """target => Number(document.querySelector('[aria-label="Sequence playhead"]').value) > target""",
+        arg=min(total_max - 2, overlap_start + 20),
+    )
+    # Backward seek before overlap start and replay cleanly
+    seek(max(0, overlap_start - 15))
+    page.wait_for_function(
+        """target => Number(document.querySelector('[aria-label="Sequence playhead"]').value) > target""",
+        arg=min(total_max - 2, overlap_start + 20),
+    )
+    play.click()
     runtime.assert_clean()
 

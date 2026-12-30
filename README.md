@@ -121,7 +121,7 @@ Full methodology, live JSON/Markdown reports, and reproduction steps live in **[
 
 | Area | Measured Result | How to Verify |
 | --- | --- | --- |
-| **Test Suite** | **169 fast pytest cases passing** (250+ incl. Playwright E2E) | `.venv/bin/pytest -v -m "not slow" --ignore=tests/test_frontend_e2e.py` |
+| **Test Suite** | **190 fast pytest cases passing** (280+ incl. Playwright E2E) | `.venv/bin/pytest -v -m "not slow" --ignore=tests/test_frontend_e2e.py` |
 | **Static Architecture Guards** | **12 AST / regex rules** (layer boundaries, determinism across `remotion/src/`, CSS `@layer` order, UI spec, read-only app isolation) | `.venv/bin/pytest -v tests/test_architecture_rules.py` |
 | **Concurrency & Job Durability** *(local)* | **0 lost updates** (`442.3 ops/s` OCC) · **`28.8k jobs/s`** SQLite WAL enqueue · **`0.92 ms`** crash recovery · **0 dropped** across 20 SSE subscribers (`P95 0.138 ms`) | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
 | **48 kHz PCM WAV Transitions** *(local)* | 3 junctions cold render **`720 ms`** · content-addressed cache hit **`0.71 ms`** (`256 MB` LRU) | `.venv/bin/python scripts/bench_pipeline.py --markdown` |

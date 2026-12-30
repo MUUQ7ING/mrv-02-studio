@@ -121,7 +121,7 @@ flowchart TB
 
 | 维度 | 实测结果 | 验证方式 / 来源 |
 | --- | --- | --- |
-| **自动化测试** | **169 条快速 pytest 全部通过**（含 Playwright E2E 共 250+ 条） | `.venv/bin/pytest -v -m "not slow" --ignore=tests/test_frontend_e2e.py` |
+| **自动化测试** | **190 条快速 pytest 全部通过**（含 Playwright E2E 共 280+ 条） | `.venv/bin/pytest -v -m "not slow" --ignore=tests/test_frontend_e2e.py` |
 | **静态架构守卫** | **12 条 AST / 正则规则**（分层隔离、`remotion/src/` 全量确定性、CSS `@layer` 级联顺序、UI 规范、只读应用目录隔离） | `.venv/bin/pytest -v tests/test_architecture_rules.py` |
 | **并发与任务持久性** *（本机实测）* | **0 丢更新**（OCC `442.3 ops/s`）· **`28.8k jobs/s`** 单进程 SQLite WAL 入队 · **`0.92 ms`** 崩溃恢复 · 20 路 SSE 订阅 **0 丢消息**（P95 `0.138 ms`） | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
 | **48 kHz PCM WAV 混音** *（本机实测）* | 3 段交接冷渲染 **`720 ms`** · 内容寻址缓存命中 **`0.71 ms`**（`256 MB` LRU） | `.venv/bin/python scripts/bench_pipeline.py --markdown` |
